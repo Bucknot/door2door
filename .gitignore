@@ -1,0 +1,30 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Local SQLite database, GTFS downloads & runtime caches
+data/
+*.db
+*.db-wal
+*.db-shm
+*.zip
+
+# Python virtualenvs & build artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS & editor files
+.DS_Store
+*.log
+.vscode/
+.idea/

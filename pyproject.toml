@@ -1,0 +1,32 @@
+[project]
+name = "kav-emet"
+version = "0.1.0"
+description = "Door2Door (דלת לדלת) — Empirical Israeli door-to-door public transit & private car commute analytics powered by MOT GTFS, OpenBus Stride SIRI GPS & Google/TomTom traffic."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "httpx>=0.27.0",
+    "pydantic>=2.9.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[project.scripts]
+kav-emet = "kav_emet.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kav_emet"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
