@@ -381,3 +381,167 @@ def test_gtfs_repaired_csv_multiline_stops():
     assert r35135["stop_id"] == "35135"
     assert abs(float(r35135["stop_lat"]) - 31.799130) < 1e-6
     assert abs(float(r35135["stop_lon"]) - 35.231968) < 1e-6
+
+
+# ---------------------------------------------------------------------------
+# Full offline HTML report export
+# ---------------------------------------------------------------------------
+
+def _extract_snapshot(doc: str) -> dict:
+    import json as _json
+
+    start = doc.index("window.__D2D_SNAPSHOT__ = ") + len("window.__D2D_SNAPSHOT__ = ")
+    end = doc.index(";</script>", start)
+    return _json.loads(doc[start:end])
+
+
+def _two_option_address_bundle() -> dict:
+    trip = {"d": "2026-11-23", "w": "Mon", "h": 8, "m": 5, "o": "08:05", "a": "08:39", "dur": 34.0, "ride_ids": [111, 222]}
+    return {
+        "mode": "address",
+        "origin": {"label": "Origin </script><script>alert(1)</script>", "lat": 32.0753, "lon": 34.7751},
+        "dest": {"label": "חיים לבנון 55, תל אביב יפו", "lat": 32.1133, "lon": 34.8044},
+        "straight_km": 4.9,
+        "max_walk_m": 800,
+        "allow_transfers": True,
+        "start_min": 450,
+        "end_min": 525,
+        "dates": ["2026-11-22", "2026-11-23"],
+        "skipped_holidays": [{"date": "2026-11-24", "he": "חג", "en": "Holiday"}],
+        "params": {"mode": "address", "num_days": 15, "include_friday": False, "exclude_holidays": True},
+        "itineraries": [
+            {"id": "tr_1", "summary_label": "5 → 25", "transfers": 1, "legs": [], "trips": [trip] * 3},
+            {"id": "direct_7", "summary_label": "7", "transfers": 0, "legs": [], "trips": [trip] * 5},
+        ],
+        "car_comparison": None,
+    }
+
+
+def test_full_report_embeds_entire_spa_and_all_options():
+    bundle = _two_option_address_bundle()
+    view = {"start_min": 420, "end_min": 600, "dows": "Sun,Tue", "active_id": "direct_7", "timed_exit": True, "theme": "light"}
+    ride_stops = {"patterns": {"1|1|3": [[1, 100, "A", "A", "TA", 0.0]]}, "rides": {"111|1|1|3": ["v1", "2026-11-23", [0]]}}
+    doc = render_standalone_html(bundle, lang="en", view=view, ride_stops=ride_stops)
+
+    # Single self-contained document: no references to the local server's static assets
+    assert "/static/" not in doc
+    assert 'class="snapshot-mode"' in doc and 'data-theme="light"' in doc and 'dir="ltr"' in doc
+
+    # Every results section of the live dashboard is present (not a reduced re-implementation)
+    for el_id in (
+        "carCompareBar", "leaderGrid", "journeyStrip", "kpiGrid", "optimizerCard", "hourlyChart", "segChart",
+        "routeMap", "halfChart", "histChart", "dowChart", "schedWinChips", "schedAllChips", "tripTableBody",
+        "tripModalBackdrop", "snapshotSummary", "dowPills", "presetPills",
+    ):
+        assert f'id="{el_id}"' in doc, el_id
+    assert "function renderHourlyChart" in doc and "function openTripModal" in doc and "function initSnapshot" in doc
+
+    # Malicious labels cannot break out of the inline payload script
+    assert "</script><script>alert(1)" not in doc
+
+    snap = _extract_snapshot(doc)
+    assert snap["lang"] == "en"
+    assert [it["id"] for it in snap["bundle"]["itineraries"]] == ["tr_1", "direct_7"]
+    assert len(snap["bundle"]["itineraries"][1]["trips"]) == 5
+    assert snap["bundle"]["params"]["num_days"] == 15
+    assert snap["view"] == {
+        "start_min": 420, "end_min": 600, "dows": ["Sun", "Tue"], "active_id": "direct_7", "timed_exit": True,
+        "car_parking_min": 0, "show_car_on_map": False, "sort_key": "d", "sort_asc": False, "theme": "light",
+    }
+    assert snap["ride_stops"] == ride_stops
+
+
+def test_report_view_normalization_falls_back_to_bundle_window():
+    from kav_emet.export_html import normalize_view
+
+    bundle = {"start_min": 450, "end_min": 525}
+    v = normalize_view(bundle, {"start_min": 900, "end_min": 100, "dows": ["Sun", "Bogus"], "sort_key": "evil", "theme": "x"})
+    assert (v["start_min"], v["end_min"]) == (450, 525)
+    assert v["dows"] == ["Sun"]
+    assert v["sort_key"] == "d" and v["theme"] == "dark"
+    assert normalize_view(bundle, None)["dows"] == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
+
+
+def test_export_filename_is_ascii_safe():
+    from kav_emet.export_html import export_filename
+
+    assert export_filename(_two_option_address_bundle()) == "door2door_32.0753_34.7751_to_32.1133_34.8044_2026-11-23.html"
+    assert export_filename({"origin": {"stop_code": 25609}, "dest": {"stop_code": 27065}}) == "door2door_25609_to_27065.html"
+
+
+def test_ride_stops_snapshot_is_compact_and_complete():
+    import sqlite3
+
+    from kav_emet.ride_stops import build_ride_stops_snapshot, get_ride_stop_progression
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(
+        """
+        CREATE TABLE stops (stop_id INTEGER, stop_code INTEGER, stop_name TEXT, stop_name_en TEXT, city TEXT);
+        CREATE TABLE route_patterns (route_id INTEGER, stop_sequence INTEGER, stop_id INTEGER, stop_code INTEGER,
+                                     offset_sec INTEGER, shape_dist_m REAL);
+        CREATE TABLE ride_stop_crossings (siri_ride_id INTEGER, stop_sequence INTEGER, crossing_ts REAL, dist_m REAL,
+                                          vehicle_ref TEXT, date TEXT);
+        INSERT INTO stops VALUES (1, 101, 'א', 'A', 'TA'), (2, 102, 'ב', 'B', 'TA'), (3, 103, 'ג', NULL, 'TA');
+        INSERT INTO route_patterns VALUES (9, 1, 1, 101, 0, 0), (9, 2, 2, 102, 120, 0), (9, 3, 3, 103, 300, 0);
+        INSERT INTO ride_stop_crossings VALUES
+            (555, 1, 1700000000, 5.0, 'BUS-1', '2026-11-23'),
+            (555, 3, 1700000420, 7.0, 'BUS-1', '2026-11-23');
+        """
+    )
+    prog = get_ride_stop_progression(conn, 555, 9, 1, 3)
+    assert prog["vehicle_ref"] == "BUS-1"
+    assert [s["elapsed_min"] for s in prog["stops"]] == [0.0, None, 7.0]
+    assert prog["stops"][2]["delay_vs_sched_min"] == 2.0
+    assert prog["stops"][2]["stop_name_en"] == "ג"
+    assert get_ride_stop_progression(conn, 555, 999, 1, 3) is None
+
+    bundle = {
+        "mode": "address",
+        "itineraries": [{
+            "legs": [
+                {"line_ref": 9, "board_seq": 1, "alight_seq": 3, "data_source": "siri_gps"},
+                {"line_ref": 77, "board_seq": 1, "alight_seq": 4, "data_source": "dedicated_track_gtfs"},
+            ],
+            "trips": [{"ride_ids": [555, 9999]}, {"ride_ids": [555, None]}, {"id": "gtfs_x"}],
+        }],
+    }
+    snap = build_ride_stops_snapshot(conn, bundle)
+    assert list(snap["patterns"]) == ["9|1|3"]
+    assert snap["patterns"]["9|1|3"][0] == [1, 101, "א", "A", "TA", 0.0]
+    assert list(snap["rides"]) == ["555|9|1|3"]
+    vehicle, date, cross = snap["rides"]["555|9|1|3"]
+    assert (vehicle, date) == ("BUS-1", "2026-11-23")
+    assert cross[1] == 0 and cross[2][1] == 7.0
+
+
+def test_export_endpoint_returns_full_report_with_view_state():
+    from kav_emet.api import create_app
+    from kav_emet.jobs import JobState, job_manager
+
+    job = JobState(id="exporttest01", kind="trip_analyze", status="done", progress=1.0, message="done")
+    job.result = _two_option_address_bundle()
+    job_manager._jobs[job.id] = job
+    try:
+        client = TestClient(create_app())
+        r = client.get(
+            f"/api/jobs/{job.id}/export",
+            params={"lang": "he", "start_min": 480, "end_min": 540, "dows": "Mon,Wed", "active_id": "tr_1",
+                    "timed_exit": "true", "car_parking_min": 5, "theme": "dark", "sort_key": "dur"},
+        )
+        assert r.status_code == 200
+        assert "attachment" in r.headers["content-disposition"]
+        assert r.headers["content-disposition"].endswith('.html"')
+        snap = _extract_snapshot(r.text)
+        assert snap["view"]["dows"] == ["Mon", "Wed"]
+        assert snap["view"]["timed_exit"] is True
+        assert snap["view"]["car_parking_min"] == 5
+        assert snap["view"]["sort_key"] == "dur"
+        assert len(snap["bundle"]["itineraries"]) == 2
+        assert "patterns" in snap["ride_stops"]
+
+        assert client.get("/api/jobs/does-not-exist/export").status_code == 404
+        assert client.get(f"/api/jobs/{job.id}/export", params={"sort_key": "bad"}).status_code == 422
+    finally:
+        job_manager._jobs.pop(job.id, None)

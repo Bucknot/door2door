@@ -59,6 +59,53 @@
       btnAnalyzing: 'מנתח נתוני אמת...',
       btnSave: 'שמור מסלול',
       btnExport: 'ייצא HTML אופליין',
+      btnExporting: 'מייצא דוח מלא...',
+      snapTitle: 'דוח אופליין מלא',
+      snapBadge: 'Snapshot',
+      snapExported: (x, g) => `יוצא ב-${x}${g ? ` • הניתוח חושב ב-${g}` : ''}`,
+      snapFiltersTitle: 'מסננים אינטראקטיביים',
+      snapFiltersHint: 'כל השינויים כאן מחושבים מחדש מתוך הנתונים המוטמעים בקובץ — ללא שרת',
+      snapOptsTitle: 'כל האפשרויות שנותחו',
+      snapNote: 'הקובץ כולל את כל הנתונים: כל האפשרויות, כל הנסיעות המדודות, התקדמות GPS תחנה-אחר-תחנה, השוואה לרכב ולוחות זמנים. המפה דורשת חיבור לאינטרנט.',
+      btnPrint: '🖨️ הדפס / PDF',
+      btnCsv: '⬇️ הורד CSV (כל הנסיעות)',
+      btnJson: '⬇️ הורד JSON',
+      optMode: 'סוג ניתוח',
+      modeAddr: 'כתובת ← כתובת (רב-אמצעי)',
+      modeStop: 'תחנה ← תחנה',
+      optOrigin: 'מוצא',
+      optDest: 'יעד',
+      optStraight: 'מרחק אווירי',
+      optMaxWalk: 'הליכה מקסימלית לכל קטע',
+      optTransfers: 'החלפות מותרות',
+      optRadius: 'רדיוס תחנות סמוכות',
+      optRadiusExact: 'תחנה מדויקת',
+      optLines: 'קווים שנבחרו',
+      optLinesSub: n => `${n} קווים ישירים זמינים`,
+      optLookback: 'תקופת ניתוח',
+      optLookbackVal: n => `${n} ימי עבודה`,
+      optFriday: 'כולל ימי שישי',
+      optHolidays: 'החרגת חגים',
+      optHolidaysSkipped: n => `${n} ימי חג הוחרגו`,
+      optServerWindow: 'חלון זמן מקורי',
+      optServerWindowSub: 'חלון הזמן שנבחר בעת הרצת הניתוח',
+      optCount: 'אפשרויות שנותחו',
+      optCar: 'השוואה לרכב פרטי',
+      optCarNone: 'לא זמין',
+      optElapsed: 'זמן חישוב',
+      optGpsEmbedded: 'נסיעות GPS מוטמעות',
+      optGpsEmbeddedVal: n => `${n} נסיעות עם פירוט תחנות`,
+      yes: 'כן',
+      no: 'לא',
+      colOption: 'אפשרות',
+      colGrade: 'ציון',
+      colMean: 'ממוצע',
+      colMedian: 'חציון',
+      colP90: 'P90',
+      colTrips: 'נסיעות',
+      colWalk: 'הליכה',
+      colSched: 'לו״ז',
+      colSource: 'מקור',
       ctaHintAddr: 'מוצא אוטובוסים ישירים, רכבת קלה/ישראל והחלפות — ומריץ עליהם סימולציית GPS אמיתית.',
       ctaHintStop: 'משיכה ראשונה ~10–20 שניות לקו; משיכות חוזרות מיידיות מהמטמון המקומי.',
       progressAddrTitle: 'מאתר מסלולים ומריץ אבחון GPS אמיתי מדלת לדלת...',
@@ -215,6 +262,7 @@
       carVerdictTransitWins: (m, hasWorst) => hasWorst ? `🚌 תח״צ מהיר ב-${m} ד׳ משיא הפקקים ברכב!` : `🚌 תח״צ מהיר ב-${m} ד׳ מרכב!`,
       carVerdictCarWins: (m, hasWorst) => hasWorst ? `🚗 רכב מהיר ב-${m} ד׳ (גם בשיא פקקים)` : `🚗 רכב מהיר ב-${m} ד׳`,
       carVerdictTie: hasWorst => hasWorst ? '⚖️ זמן דומה לשיא פקקים ברכב (±2 ד׳)' : '⚖️ זמן דומה לרכב (±2 ד׳)',
+      carVerdictP90: (p90, txt) => `מול P90 (${p90} ד׳): ${txt}`,
       carVerdictTip: (trAvg, trP90, carTyp, carWorst) =>
         `השוואה מול רכב: תח״צ ממוצע ${trAvg} ד׳ (P90: ${trP90} ד׳) • רכב טיפוסי ${carTyp} ד׳${carWorst ? ` • רכב שיא פקקים ${carWorst} ד׳` : ''}`,
       carChartLbl: p => `🚗 רכב פרטי (היסטורי${p > 0 ? ` +${p}ד׳ חניה` : ''})`,
@@ -283,6 +331,53 @@
       btnAnalyzing: 'Analyzing Real Telemetry...',
       btnSave: 'Save Commute',
       btnExport: 'Export Offline HTML',
+      btnExporting: 'Exporting full report...',
+      snapTitle: 'Full Offline Report',
+      snapBadge: 'Snapshot',
+      snapExported: (x, g) => `Exported ${x}${g ? ` • analysis computed ${g}` : ''}`,
+      snapFiltersTitle: 'Interactive filters',
+      snapFiltersHint: 'Every change here is recomputed from the data embedded in this file — no server needed',
+      snapOptsTitle: 'All analyzed options',
+      snapNote: 'This file contains the complete dataset: every option, every measured trip, stop-by-stop GPS progressions, car benchmark and schedules. The basemap requires an internet connection.',
+      btnPrint: '🖨️ Print / PDF',
+      btnCsv: '⬇️ Download CSV (all trips)',
+      btnJson: '⬇️ Download JSON',
+      optMode: 'Analysis type',
+      modeAddr: 'Address → Address (multimodal)',
+      modeStop: 'Stop → Stop',
+      optOrigin: 'Origin',
+      optDest: 'Destination',
+      optStraight: 'Straight-line distance',
+      optMaxWalk: 'Max walk per leg',
+      optTransfers: 'Transfers allowed',
+      optRadius: 'Nearby-stop radius',
+      optRadiusExact: 'Exact stop',
+      optLines: 'Selected lines',
+      optLinesSub: n => `${n} direct lines available`,
+      optLookback: 'Lookback period',
+      optLookbackVal: n => `${n} workdays`,
+      optFriday: 'Fridays included',
+      optHolidays: 'Holidays excluded',
+      optHolidaysSkipped: n => `${n} holiday days skipped`,
+      optServerWindow: 'Original time window',
+      optServerWindowSub: 'Window selected when the analysis was run',
+      optCount: 'Options analyzed',
+      optCar: 'Private car benchmark',
+      optCarNone: 'Not available',
+      optElapsed: 'Compute time',
+      optGpsEmbedded: 'Embedded GPS rides',
+      optGpsEmbeddedVal: n => `${n} rides with stop-by-stop detail`,
+      yes: 'Yes',
+      no: 'No',
+      colOption: 'Option',
+      colGrade: 'Grade',
+      colMean: 'Mean',
+      colMedian: 'Median',
+      colP90: 'P90',
+      colTrips: 'Trips',
+      colWalk: 'Walk',
+      colSched: 'Sched.',
+      colSource: 'Source',
       ctaHintAddr: 'Discovers direct buses, Light Rail/Train, and 1-transfer options — then runs real GPS & transfer simulations.',
       ctaHintStop: 'Cold fetch ~10–20s per line; warm queries load instantaneously from SQLite cache.',
       progressAddrTitle: 'Discovering routes & running empirical door-to-door diagnostics...',
@@ -439,6 +534,7 @@
       carVerdictTransitWins: (m, hasWorst) => hasWorst ? `🚌 Transit beats Car worst-case by ${m}m!` : `🚌 Transit beats Car by ${m}m!`,
       carVerdictCarWins: (m, hasWorst) => hasWorst ? `🚗 Car is ${m}m faster (even at worst-case)` : `🚗 Car is ${m}m faster`,
       carVerdictTie: hasWorst => hasWorst ? '⚖️ Matches Car worst-case (±2m)' : '⚖️ About the same as Car (±2m)',
+      carVerdictP90: (p90, txt) => `vs. P90 (${p90}m): ${txt}`,
       carVerdictTip: (trAvg, trP90, carTyp, carWorst) =>
         `Transit mean ${trAvg}m (P90: ${trP90}m) vs. Car typical ${carTyp}m${carWorst ? `, worst-case ${carWorst}m` : ''}`,
       carChartLbl: p => `🚗 Car (Historical${p > 0 ? ` +${p}m park` : ''})`,
@@ -486,6 +582,9 @@
     showCarOnMap: false,
   };
 
+  // Offline HTML report: the exporter inlines this SPA and embeds the full result payload here.
+  const SNAP = (typeof window !== 'undefined' && window.__D2D_SNAPSHOT__) || null;
+
   const T = () => I18N[STATE.lang];
   const $ = id => document.getElementById(id);
 
@@ -530,7 +629,44 @@
   }
   const hideTip = () => { tip.style.display = 'none'; };
 
+  // Decode a compact pre-computed stop progression from the offline snapshot (see ride_stops.build_ride_stops_snapshot)
+  function snapshotRideStops(url) {
+    const m = /^\/api\/rides\/(\d+)\/stops\?(.*)$/.exec(url);
+    if (!m) return null;
+    const q = new URLSearchParams(m[2]);
+    const pkey = `${q.get('line_ref')}|${q.get('board_seq')}|${q.get('alight_seq')}`;
+    const rs = SNAP.ride_stops || {};
+    const pattern = (rs.patterns || {})[pkey];
+    const ride = (rs.rides || {})[`${m[1]}|${pkey}`];
+    if (!pattern || !ride) return null;
+    const [vehicleRef, rideDate, cross] = ride;
+    return {
+      siri_ride_id: parseInt(m[1], 10),
+      line_ref: parseInt(q.get('line_ref'), 10),
+      date: rideDate,
+      vehicle_ref: vehicleRef,
+      stops: pattern.map(([seq, code, name, nameEn, city, schedEl], i) => {
+        const c = cross[i] || null;
+        const elapsed = c ? c[1] : null;
+        return {
+          seq, stop_code: code, stop_name: name, stop_name_en: nameEn, city,
+          actual_time: c ? c[0] : null,
+          elapsed_min: elapsed,
+          step_min: c ? c[2] : null,
+          sched_elapsed_min: schedEl,
+          delay_vs_sched_min: elapsed != null ? Math.round((elapsed - schedEl) * 10) / 10 : null,
+          gps_dist_m: c ? c[3] : null,
+        };
+      }),
+    };
+  }
+
   async function apiJson(url, opts) {
+    if (SNAP) {
+      const data = snapshotRideStops(url);
+      if (data) return data;
+      throw new Error('Not available in offline report');
+    }
     const resp = await fetch(url, opts);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
     return resp.json();
@@ -651,6 +787,11 @@
     $('footSource').textContent = t.footSource;
     $('footHint').textContent = t.footHint;
 
+    if (SNAP) {
+      $('snapFiltersTitle').textContent = t.snapFiltersTitle;
+      $('snapFiltersHint').textContent = t.snapFiltersHint;
+    }
+
     renderBookmarks();
     renderRecentSearches();
     renderDiscoveredLines();
@@ -663,6 +804,7 @@
   const LS_RECENT = 'd2d_recent_searches_v1';
 
   function savePrefs() {
+    if (SNAP) return; // never overwrite live-app preferences from an opened report
     try {
       const theme = document.documentElement.getAttribute('data-theme') || 'dark';
       localStorage.setItem(LS_THEME, theme);
@@ -842,6 +984,7 @@
   }
 
   async function loadHealth() {
+    if (SNAP) return;
     try {
       const h = await apiJson('/api/health');
       if (h.carto_api_key) STATE.cartoKey = h.carto_api_key;
@@ -856,6 +999,7 @@
 
   // Bookmarks
   async function loadBookmarks() {
+    if (SNAP) return;
     try { STATE.commutes = await apiJson('/api/commutes'); } catch { STATE.commutes = []; }
     renderBookmarks();
   }
@@ -1142,6 +1286,7 @@
 
   // Stop-mode direct line discovery
   async function discoverDirectLines() {
+    if (SNAP) return;
     if (!STATE.originStop || !STATE.destStop) return;
     try {
       const res = await apiJson(`/api/routes/discover?origin=${STATE.originStop.stop_code}&dest=${STATE.destStop.stop_code}&radius_m=${STATE.radiusM}`);
@@ -1638,22 +1783,25 @@
     const hasWorst = cw.pessTotalMin != null && cw.pessTotalMin > cw.totalMin + 0.5;
     const carRefMin = hasWorst ? cw.pessTotalMin : cw.totalMin;
 
+    const verdictFor = transitMin => {
+      const diff = transitMin - carRefMin;
+      if (diff <= -2.0) return { cls: 'transit-wins', text: t.carVerdictTransitWins(Math.abs(diff).toFixed(1), hasWorst) };
+      if (diff >= 2.0) return { cls: 'car-wins', text: t.carVerdictCarWins(diff.toFixed(1), hasWorst) };
+      return { cls: 'tie', text: t.carVerdictTie(hasWorst) };
+    };
+
     let verdictHtml = '';
     if (transitAvg !== null) {
-      const diff = transitAvg - carRefMin;
+      const vAvg = verdictFor(transitAvg);
+      const vP90 = transitP90 != null ? verdictFor(transitP90) : null;
       const tipTxt = t.carVerdictTip(
         transitAvg.toFixed(1),
         (transitP90 ?? transitAvg).toFixed(1),
         cw.totalMin.toFixed(1),
         hasWorst ? cw.pessTotalMin.toFixed(1) : null,
       );
-      if (diff <= -2.0) {
-        verdictHtml = `<span class="car-verdict transit-wins" title="${tipTxt}">${t.carVerdictTransitWins(Math.abs(diff).toFixed(1), hasWorst)}</span>`;
-      } else if (diff >= 2.0) {
-        verdictHtml = `<span class="car-verdict car-wins" title="${tipTxt}">${t.carVerdictCarWins(diff.toFixed(1), hasWorst)}</span>`;
-      } else {
-        verdictHtml = `<span class="car-verdict tie" title="${tipTxt}">${t.carVerdictTie(hasWorst)}</span>`;
-      }
+      const p90Line = vP90 ? `<div class="car-verdict-p90">${t.carVerdictP90(transitP90.toFixed(1), vP90.text)}</div>` : '';
+      verdictHtml = `<div class="car-verdict-wrap"><span class="car-verdict ${vAvg.cls}" title="${tipTxt}">${vAvg.text}</span>${p90Line}</div>`;
     }
 
     const srcTag = cw.provider === 'google_routes'
@@ -1712,6 +1860,7 @@
       $('leaderGrid').innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">${t.noItins}</div>`;
       $('kpiGrid').innerHTML = '';
       $('journeyStrip').classList.add('hidden');
+      if (SNAP) renderSnapshotSummary();
       return;
     }
 
@@ -1739,6 +1888,7 @@
     renderDowChart(active);
     renderSchedule(active);
     renderTable(active, filtered);
+    if (SNAP) renderSnapshotSummary();
   }
 
   function srcBadgeHtml(ds) {
@@ -2516,7 +2666,7 @@
       const cmp = typeof xv === 'number' ? xv - yv : String(xv).localeCompare(String(yv));
       return STATE.sortAsc ? cmp : -cmp;
     });
-    const visible = sorted.slice(0, 250);
+    const visible = SNAP ? sorted : sorted.slice(0, 250);
     const chevron = STATE.lang === 'he' ? '‹' : '›';
     const tbody = $('tripTableBody');
     tbody.innerHTML = visible.map((tr, idx) => {
@@ -2886,6 +3036,281 @@
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Offline HTML Report (snapshot mode)
+  // ---------------------------------------------------------------------------
+  const escHtml = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+  function fmtStamp(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString(STATE.lang === 'he' ? 'he-IL' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function downloadBlob(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+
+  function snapshotFileBase() {
+    const b = STATE.bundle || {};
+    const last = (b.dates || [])[Math.max(0, (b.dates || []).length - 1)] || 'report';
+    return `door2door_${b.mode === 'address' ? 'address' : 'stop'}_${last}`;
+  }
+
+  function downloadTripsCsv() {
+    const items = normalizeItems(STATE.bundle);
+    const cols = ['option', 'option_id', 'date', 'dow', 'depart', 'arrive', 'minutes', 'ride_min', 'ride1_min', 'transfer_wait_min',
+      'ride2_min', 'leg1_arr', 'leg2_dep', 'segments_min', 'in_view_filter'];
+    const q = v => {
+      const str = v == null ? '' : String(v);
+      return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+    const lines = [cols.join(',')];
+    items.forEach(it => {
+      const inView = new Set(filterItemTrips(it));
+      it.trips.forEach(tr => {
+        lines.push([
+          it.label, it.id, tr.d, tr.w, tr.o, tr.a, tr.dur, tr.ride_min, tr.ride1_min, tr.transfer_wait_min,
+          tr.ride2_min, tr.leg1_arr, tr.leg2_dep, Array.isArray(tr.s) ? tr.s.join(' | ') : '', inView.has(tr) ? 1 : 0,
+        ].map(q).join(','));
+      });
+    });
+    downloadBlob('\ufeff' + lines.join('\r\n'), `${snapshotFileBase()}_trips.csv`, 'text/csv;charset=utf-8');
+  }
+
+  function renderSnapshotSummary() {
+    if (!SNAP) return;
+    const box = $('snapshotSummary');
+    const t = T();
+    const b = STATE.bundle || {};
+    const p = b.params || {};
+    const isAddr = b.mode === 'address';
+    const dates = b.dates || [];
+    const yn = v => (v ? t.yes : t.no);
+    const placeTxt = o => {
+      if (!o) return '—';
+      if (o.label) return escHtml(o.label);
+      return `${escHtml(stopLabel(o))}${o.stop_code ? ` <span class="ltr">#${o.stop_code}</span>` : ''}`;
+    };
+    const placeSub = o => (o && !o.label && o.city ? escHtml(o.city) : (o && o.lat != null ? `<span class="ltr">${Number(o.lat).toFixed(5)}, ${Number(o.lon).toFixed(5)}</span>` : ''));
+    const item = (k, v, sub, wide) => `<div class="snap-item${wide ? ' wide' : ''}"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+
+    const cells = [];
+    cells.push(item(t.optMode, isAddr ? t.modeAddr : t.modeStop));
+    cells.push(item(t.optOrigin, placeTxt(b.origin), placeSub(b.origin)));
+    cells.push(item(t.optDest, placeTxt(b.dest), placeSub(b.dest)));
+    if (isAddr) {
+      if (b.straight_km != null) cells.push(item(t.optStraight, `<span class="ltr">${b.straight_km} km</span>`));
+      const mw = b.max_walk_m ?? p.max_walk_m;
+      if (mw != null) cells.push(item(t.optMaxWalk, `<span class="ltr">${Number(mw).toLocaleString()}m</span>`));
+      const at = b.allow_transfers ?? p.allow_transfers;
+      if (at != null) cells.push(item(t.optTransfers, yn(at)));
+    } else {
+      const r = b.radius_m ?? p.radius_m ?? 0;
+      cells.push(item(t.optRadius, r ? `<span class="ltr">${r}m</span>` : t.optRadiusExact));
+      const lines = (b.analyses || []).map(a => `${escHtml(a.line.route_short_name)} (${escHtml(a.line.agency_name)})`);
+      cells.push(item(t.optLines, lines.length ? lines.join(', ') : '—', b.available_lines_count != null ? t.optLinesSub(b.available_lines_count) : ''));
+    }
+    cells.push(item(t.optLookback, t.optLookbackVal(dates.length), dates.length ? `<span class="ltr">${dates[0]} → ${dates[dates.length - 1]}</span>` : ''));
+    cells.push(item(t.optFriday, yn(p.include_friday ?? (b.analyses || b.itineraries || []).some(x => (x.trips || []).some(tr => tr.w === 'Fri')))));
+    const hol = b.skipped_holidays || [];
+    const holList = hol.map(h => `<span class="ltr">${h.date}</span> ${escHtml(STATE.lang === 'en' ? h.en : h.he)}`).join(' • ');
+    cells.push(item(t.optHolidays, yn(p.exclude_holidays ?? true), hol.length ? `${t.optHolidaysSkipped(hol.length)}: ${holList}` : ''));
+    const sMin = b.start_min ?? p.start_min, eMin = b.end_min ?? p.end_min;
+    if (sMin != null && eMin != null) cells.push(item(t.optServerWindow, `<span class="ltr">${fmtMin(sMin)}–${fmtMin(eMin)}</span>`, t.optServerWindowSub));
+    cells.push(item(t.optCount, String(((isAddr ? b.itineraries : b.analyses) || []).length)));
+    const car = b.car_comparison;
+    const items = normalizeItems(b);
+    const activeOpt = items[STATE.activeIdx] || items[0] || null;
+    const activeDurs = activeOpt ? filterItemTrips(activeOpt).map(x => x.dur) : [];
+    const cwSnap = getCarWindowStats(car, STATE.startMin, STATE.endMin);
+    let carSub = '';
+    if (cwSnap) {
+      const hasWorstSnap = cwSnap.pessTotalMin != null && cwSnap.pessTotalMin > cwSnap.totalMin + 0.5;
+      const carRefSnap = hasWorstSnap ? cwSnap.pessTotalMin : cwSnap.totalMin;
+      const timeTxt = hasWorstSnap
+        ? `<span class="ltr">${cwSnap.totalMin.toFixed(1)}–${cwSnap.pessTotalMin.toFixed(1)}</span> ${t.minShort}`
+        : `<span class="ltr">${cwSnap.totalMin.toFixed(1)}</span> ${t.minShort}`;
+      let cmpTxt = '';
+      if (activeDurs.length) {
+        const p90Val = pct(activeDurs, 90);
+        const diffP90 = p90Val - carRefSnap;
+        const p90Cmp = diffP90 <= -2.0
+          ? t.carVerdictTransitWins(Math.abs(diffP90).toFixed(1), hasWorstSnap)
+          : (diffP90 >= 2.0 ? t.carVerdictCarWins(diffP90.toFixed(1), hasWorstSnap) : t.carVerdictTie(hasWorstSnap));
+        cmpTxt = ` • ${t.carVerdictP90(p90Val.toFixed(1), p90Cmp)}`;
+      }
+      carSub = `${timeTxt}${cmpTxt}`;
+    }
+    cells.push(item(t.optCar, car && car.hourly
+      ? `${car.provider === 'google_routes' ? 'Google Routes' : 'TomTom'} • <span class="ltr">${car.distance_km} km</span>`
+      : t.optCarNone, carSub));
+    if (b.elapsed_sec != null) cells.push(item(t.optElapsed, `<span class="ltr">${b.elapsed_sec}s</span>`));
+    const nRides = Object.keys((SNAP.ride_stops && SNAP.ride_stops.rides) || {}).length;
+    cells.push(item(t.optGpsEmbedded, t.optGpsEmbeddedVal(nRides.toLocaleString())));
+
+    // All-options comparison table (live: reflects current window / day filter / Timed Exit)
+    const rows = items.map((it, idx) => {
+      const durs = filterItemTrips(it).map(x => x.dur);
+      const f = v => (durs.length ? `<span class="ltr">${v.toFixed(1)}</span>` : '—');
+      const srcTxt = it.dataSource === 'dedicated_track_gtfs' ? t.srcRail : (it.dataSource === 'hybrid_gps_rail' ? t.srcHybrid : t.srcGps);
+      return `<tr data-opt-idx="${idx}" class="${idx === STATE.activeIdx ? 'active-opt' : ''}">
+        <td>${it.legs.map(l => modeIcon(l.mode)).join('')} ${escHtml(it.label)}</td>
+        <td><strong>${escHtml(it.reliability && it.reliability.grade || '—')}</strong></td>
+        <td>${f(mean(durs))}</td>
+        <td>${f(pct(durs, 50))}</td>
+        <td>${f(pct(durs, 90))}</td>
+        <td><span class="ltr">${durs.length}/${it.trips.length}</span></td>
+        <td><span class="ltr">${Number(it.totalWalkMin || 0).toFixed(1)}</span></td>
+        <td><span class="ltr">${Number(it.schedMin || 0).toFixed(1)}</span></td>
+        <td>${srcTxt}</td>
+      </tr>`;
+    }).join('');
+
+    box.innerHTML = `
+      <div class="snap-head">
+        <div>
+          <h2>📄 ${t.snapTitle} <span class="snap-badge">${t.snapBadge}</span></h2>
+          <div class="card-note">${t.snapExported(fmtStamp(SNAP.exported_at), fmtStamp(b.generated_at))}</div>
+        </div>
+        <div class="snap-actions">
+          <button class="btn btn-sm" id="snapBtnPrint">${t.btnPrint}</button>
+          <button class="btn btn-sm" id="snapBtnCsv">${t.btnCsv}</button>
+          <button class="btn btn-sm" id="snapBtnJson">${t.btnJson}</button>
+        </div>
+      </div>
+      <div class="snap-grid">${cells.join('')}</div>
+      ${items.length ? `
+        <div class="table-wrap" style="max-height:none">
+          <table class="snap-options-table">
+            <thead><tr>
+              <th>${t.snapOptsTitle}</th><th>${t.colGrade}</th><th>${t.colMean}</th><th>${t.colMedian}</th><th>${t.colP90}</th>
+              <th>${t.colTrips}</th><th>${t.colWalk}</th><th>${t.colSched}</th><th>${t.colSource}</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>` : ''}
+      <div class="snap-note">${t.snapNote}</div>
+    `;
+    $('snapBtnPrint').addEventListener('click', () => window.print());
+    $('snapBtnCsv').addEventListener('click', downloadTripsCsv);
+    $('snapBtnJson').addEventListener('click', () =>
+      downloadBlob(JSON.stringify(STATE.bundle, null, 2), `${snapshotFileBase()}.json`, 'application/json'));
+    box.querySelectorAll('tr[data-opt-idx]').forEach(tr => {
+      tr.addEventListener('click', () => {
+        STATE.activeIdx = parseInt(tr.dataset.optIdx, 10) || 0;
+        renderResults();
+      });
+    });
+  }
+
+  function syncDowPills() {
+    document.querySelectorAll('#dowPills .pill').forEach(btn => {
+      const bd = btn.dataset.dow;
+      btn.classList.toggle('active', bd === 'ALL' ? STATE.dows.size >= 5 : STATE.dows.has(bd));
+    });
+  }
+
+  function initSnapshot() {
+    const v = SNAP.view || {};
+    const b = SNAP.bundle || {};
+    const p = b.params || {};
+    const root = document.documentElement;
+    root.classList.add('snapshot-mode');
+    if (v.theme === 'light' || v.theme === 'dark') root.setAttribute('data-theme', v.theme);
+
+    STATE.lang = SNAP.lang === 'en' ? 'en' : 'he';
+    STATE.mode = b.mode === 'address' ? 'address' : 'stop';
+    STATE.cartoKey = SNAP.carto_key || '';
+    STATE.bundle = b;
+
+    const sMin = v.start_min ?? b.start_min ?? p.start_min;
+    const eMin = v.end_min ?? b.end_min ?? p.end_min;
+    if (typeof sMin === 'number' && typeof eMin === 'number' && sMin < eMin) { STATE.startMin = sMin; STATE.endMin = eMin; }
+    if (Array.isArray(v.dows) && v.dows.length) STATE.dows = new Set(v.dows);
+    STATE.carParkingMin = Number(v.car_parking_min) || 0;
+    STATE.showCarOnMap = !!v.show_car_on_map;
+    if (v.sort_key) STATE.sortKey = v.sort_key;
+    STATE.sortAsc = !!v.sort_asc;
+
+    const allTrips = (b.analyses || b.itineraries || []).flatMap(x => x.trips || []);
+    const incFri = !!p.include_friday || allTrips.some(tr => tr.w === 'Fri');
+    $('chkTimedExit').checked = !!v.timed_exit;
+    $('chkFriday').checked = incFri;
+    $('chkHolidays').checked = p.exclude_holidays !== false;
+    $('chkTransfers').checked = (b.allow_transfers ?? p.allow_transfers) !== false;
+    $('dowFri').classList.toggle('hidden', !incFri);
+    STATE.maxWalkM = Math.max(200, Math.min(2000, b.max_walk_m || p.max_walk_m || 1000));
+    STATE.radiusM = b.radius_m ?? p.radius_m ?? 0;
+    STATE.numDays = (b.dates || []).length || STATE.numDays;
+
+    if (STATE.mode === 'address') {
+      STATE.originPlace = b.origin ? { kind: 'address', ...b.origin } : null;
+      STATE.destPlace = b.dest ? { kind: 'address', ...b.dest } : null;
+    } else {
+      STATE.originStop = b.origin || null;
+      STATE.destStop = b.dest || null;
+    }
+
+    syncTimeSelects();
+    syncPresetHighlight(`${fmtMin(STATE.startMin)}-${fmtMin(STATE.endMin)}`);
+    syncWalkSliderUI();
+    syncDowPills();
+
+    if (v.active_id) {
+      const idx = normalizeItems(b).findIndex(it => String(it.id) === String(v.active_id));
+      STATE.activeIdx = idx >= 0 ? idx : 0;
+    }
+    $('resultsArea').classList.remove('hidden');
+    syncModeUI(); // -> applyStaticStrings() -> renderResults() -> renderSnapshotSummary()
+  }
+
+  async function exportHtmlReport() {
+    if (!STATE.activeJobId || !STATE.bundle) return;
+    const btn = $('btnExportHtml');
+    let activeId = '';
+    try {
+      const items = normalizeItems(STATE.bundle);
+      activeId = items[STATE.activeIdx] ? String(items[STATE.activeIdx].id) : '';
+    } catch {}
+    const q = new URLSearchParams({
+      lang: STATE.lang,
+      start_min: String(STATE.startMin),
+      end_min: String(STATE.endMin),
+      dows: [...STATE.dows].join(','),
+      active_id: activeId,
+      timed_exit: String(!!$('chkTimedExit').checked),
+      car_parking_min: String(STATE.carParkingMin || 0),
+      show_car_on_map: String(!!STATE.showCarOnMap),
+      sort_key: STATE.sortKey,
+      sort_asc: String(!!STATE.sortAsc),
+      theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark',
+    });
+    const url = `/api/jobs/${STATE.activeJobId}/export?${q}`;
+    btn.disabled = true;
+    btn.textContent = T().btnExporting;
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
+      const cd = resp.headers.get('Content-Disposition') || '';
+      const m = /filename="?([^";]+)"?/i.exec(cd);
+      downloadBlob(await resp.blob(), m ? m[1] : 'door2door_report.html', 'text/html;charset=utf-8');
+    } catch (e) {
+      // Fallback: let the browser handle the download directly
+      window.location.href = url;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = T().btnExport;
+    }
+  }
+
   function syncPresetHighlight(val) {
     document.querySelectorAll('#presetPills .pill').forEach(b => b.classList.toggle('active', b.dataset.preset === val));
   }
@@ -3062,10 +3487,7 @@
       loadBookmarks();
     });
 
-    $('btnExportHtml').addEventListener('click', () => {
-      if (!STATE.activeJobId) return;
-      window.location.href = `/api/jobs/${STATE.activeJobId}/export?lang=${STATE.lang}`;
-    });
+    $('btnExportHtml').addEventListener('click', exportHtmlReport);
 
     $('btnRefreshGtfs').addEventListener('click', async () => {
       const btn = $('btnRefreshGtfs');
@@ -3117,6 +3539,7 @@
   async function init() {
     populateTimeSelects();
     wireEvents();
+    if (SNAP) { initSnapshot(); return; }
 
     const restored = loadPrefs();
     // Pre-populate default public Tel Aviv landmark commute only if no prior search saved

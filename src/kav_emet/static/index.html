@@ -31,32 +31,39 @@
       </div>
     </div>
     <div class="header-actions">
-      <div class="status-pill" id="statusPill">
+      <div class="status-pill snap-hide" id="statusPill">
         <span class="status-dot" id="statusDot"></span>
         <span id="statusText">...</span>
       </div>
-      <button class="btn btn-sm" id="btnRefreshGtfs"></button>
+      <button class="btn btn-sm snap-hide" id="btnRefreshGtfs"></button>
       <button class="btn btn-sm btn-accent" id="langToggle">English</button>
       <button class="btn btn-sm" id="themeToggle"></button>
     </div>
   </header>
 
   <!-- Saved Commutes / Quick Presets -->
-  <div class="bookmarks-bar" id="bookmarksBar"></div>
+  <div class="bookmarks-bar snap-hide" id="bookmarksBar"></div>
 
   <!-- Recent Searches (localStorage) -->
-  <div class="bookmarks-bar recent-bar hidden" id="recentBar"></div>
+  <div class="bookmarks-bar recent-bar hidden snap-hide" id="recentBar"></div>
+
+  <!-- Offline Report: full summary of every analysis option & parameter (snapshot export only) -->
+  <section class="panel snapshot-summary snap-only" id="snapshotSummary"></section>
 
   <!-- Route Search & Analysis Controls -->
-  <section class="panel">
-    <div class="mode-tabs" id="modeTabs">
+  <section class="panel" id="controlsPanel">
+    <div class="snap-only snap-filters-head">
+      <strong id="snapFiltersTitle"></strong>
+      <span class="card-note" id="snapFiltersHint"></span>
+    </div>
+    <div class="mode-tabs snap-hide" id="modeTabs">
       <button class="mode-tab active" data-mode="address" id="tabAddress"></button>
       <button class="mode-tab" data-mode="stop" id="tabStop"></button>
       <button class="btn btn-sm" id="btnToggleMapPicker" style="margin-inline-start:auto"></button>
     </div>
 
     <!-- Optional Map Pin Picker (Address Mode) -->
-    <div class="picker-map-box" id="pickerMapBox">
+    <div class="picker-map-box snap-hide" id="pickerMapBox">
       <div class="picker-map-head">
         <span id="pickerMapHint"></span>
         <div class="pill-row">
@@ -67,7 +74,7 @@
       <div id="pickerMap"></div>
     </div>
 
-    <div class="stop-picker-grid">
+    <div class="stop-picker-grid snap-hide">
       <div class="field">
         <label id="lblOrigin" for="originInput"></label>
         <input id="originInput" class="input-box" type="text" autocomplete="off" />
@@ -86,7 +93,7 @@
     </div>
 
     <!-- Discovered Direct Lines (Stop Mode Only) -->
-    <div class="discovered-box" id="discoveredBox">
+    <div class="discovered-box snap-hide" id="discoveredBox">
       <div class="discovered-head">
         <strong id="discoveredTitle" style="font-size:13px"></strong>
         <span class="card-note" id="discoveredHint"></span>
@@ -98,24 +105,24 @@
     <div class="params-grid">
       <!-- Address Mode Params -->
       <div id="addrWalkGroup">
-        <div class="walk-slider-head">
+        <div class="walk-slider-head snap-hide">
           <label id="lblMaxWalk" for="maxWalkSlider"></label>
           <span class="walk-readout ltr" id="maxWalkVal">1,000m (~13m)</span>
         </div>
-        <input type="range" id="maxWalkSlider" class="walk-slider" min="200" max="2000" step="50" value="1000" />
-        <div class="walk-ticks">
+        <input type="range" id="maxWalkSlider" class="walk-slider snap-hide" min="200" max="2000" step="50" value="1000" />
+        <div class="walk-ticks snap-hide">
           <span>200m</span>
           <span>1,000m</span>
           <span>2,000m</span>
         </div>
         <div class="check-row">
-          <label><input type="checkbox" id="chkTransfers" checked /> <span id="lblAllowTransfers"></span></label>
+          <label class="snap-hide"><input type="checkbox" id="chkTransfers" checked /> <span id="lblAllowTransfers"></span></label>
           <label title="Check if you time your exit using a live bus tracker"><input type="checkbox" id="chkTimedExit" /> <span id="lblTimedExit"></span></label>
         </div>
       </div>
 
       <!-- Stop Mode Params -->
-      <div id="stopRadiusGroup" class="hidden">
+      <div id="stopRadiusGroup" class="hidden snap-hide">
         <label id="lblRadius"></label>
         <div class="pill-row" id="radiusPills">
           <button class="pill active" data-radius="0" id="rad0"></button>
@@ -125,7 +132,7 @@
         </div>
       </div>
 
-      <div>
+      <div class="snap-hide" id="lookbackGroup">
         <label id="lblLookback"></label>
         <div class="pill-row" id="daysPills">
           <button class="pill" data-days="10">10</button>
@@ -156,7 +163,7 @@
       </div>
     </div>
 
-    <div class="cta-row">
+    <div class="cta-row snap-hide">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary" id="btnAnalyze"></button>
         <button class="btn" id="btnSaveCommute"></button>
@@ -167,7 +174,7 @@
   </section>
 
   <!-- Live Progress -->
-  <section class="progress-box" id="progressBox">
+  <section class="progress-box snap-hide" id="progressBox">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <strong id="progressTitle"></strong>
       <span id="progressPct" class="ltr" style="font-weight:800;color:var(--accent)">0%</span>
@@ -177,7 +184,7 @@
   </section>
 
   <!-- Loading Placeholder (replaces previous search results while new search runs) -->
-  <section class="loading-skeleton hidden" id="loadingSkeleton" aria-busy="true">
+  <section class="loading-skeleton hidden snap-hide" id="loadingSkeleton" aria-busy="true">
     <div class="skel-banner">
       <span class="skel-spinner" aria-hidden="true"></span>
       <div>

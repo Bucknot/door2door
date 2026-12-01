@@ -14,12 +14,13 @@ from pydantic import BaseModel, Field
 
 from kav_emet import __version__
 from kav_emet.car import get_google_quota_status
-from kav_emet.config import CARTO_API_KEY, GTFS_ZIP_PATH, IL_TZ
+from kav_emet.config import CARTO_API_KEY, GTFS_ZIP_PATH
 from kav_emet.db import db_session, init_db
-from kav_emet.export_html import render_standalone_html
+from kav_emet.export_html import export_filename, render_standalone_html
 from kav_emet.geocode import reverse_geocode, search_places
 from kav_emet.gtfs import find_direct_lines, find_reverse_stop_pair, get_stop_by_code, search_stops
 from kav_emet.jobs import job_manager
+from kav_emet.ride_stops import build_ride_stops_snapshot, get_ride_stop_progression
 from kav_emet.router import discover_multimodal_itineraries
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -129,77 +130,10 @@ def create_app() -> FastAPI:
     ) -> dict[str, Any]:
         """Return actual GPS stop-by-stop progression vs. GTFS schedule for one measured SIRI ride."""
         with db_session() as conn:
-            rows = conn.execute(
-                """SELECT p.stop_sequence, p.stop_code, p.offset_sec, p.shape_dist_m,
-                          s.stop_name, s.stop_name_en, s.city,
-                          c.crossing_ts, c.dist_m, c.vehicle_ref, c.date
-                   FROM route_patterns p
-                   JOIN stops s ON s.stop_id = p.stop_id
-                   LEFT JOIN ride_stop_crossings c
-                     ON c.siri_ride_id = ? AND c.stop_sequence = p.stop_sequence
-                   WHERE p.route_id = ?
-                     AND p.stop_sequence BETWEEN ? AND ?
-                   ORDER BY p.stop_sequence ASC""",
-                (siri_ride_id, line_ref, board_seq, alight_seq),
-            ).fetchall()
-
-        if not rows:
+            prog = get_ride_stop_progression(conn, siri_ride_id, line_ref, board_seq, alight_seq)
+        if prog is None:
             raise HTTPException(status_code=404, detail="Ride stop pattern not found")
-
-        base_ts = None
-        base_off = int(rows[0]["offset_sec"])
-        vehicle_ref = None
-        ride_date = None
-        for r in rows:
-            if r["crossing_ts"] is not None:
-                if base_ts is None:
-                    base_ts = float(r["crossing_ts"])
-                if not vehicle_ref and r["vehicle_ref"]:
-                    vehicle_ref = r["vehicle_ref"]
-                if not ride_date and r["date"]:
-                    ride_date = r["date"]
-
-        stops_out: list[dict[str, Any]] = []
-        prev_ts = None
-        for r in rows:
-            sched_elapsed = round((int(r["offset_sec"]) - base_off) / 60.0, 1)
-            cts = float(r["crossing_ts"]) if r["crossing_ts"] is not None else None
-            if cts is not None and base_ts is not None:
-                act_dt = dt.datetime.fromtimestamp(cts, tz=IL_TZ)
-                act_time = act_dt.strftime("%H:%M:%S")
-                elapsed = round((cts - base_ts) / 60.0, 1)
-                step_delta = round((cts - prev_ts) / 60.0, 1) if prev_ts is not None else 0.0
-                delay_vs_sched = round(elapsed - sched_elapsed, 1)
-                prev_ts = cts
-            else:
-                act_time = None
-                elapsed = None
-                step_delta = None
-                delay_vs_sched = None
-
-            stops_out.append(
-                {
-                    "seq": int(r["stop_sequence"]),
-                    "stop_code": int(r["stop_code"]),
-                    "stop_name": r["stop_name"],
-                    "stop_name_en": r["stop_name_en"] or r["stop_name"],
-                    "city": r["city"],
-                    "actual_time": act_time,
-                    "elapsed_min": elapsed,
-                    "step_min": step_delta,
-                    "sched_elapsed_min": sched_elapsed,
-                    "delay_vs_sched_min": delay_vs_sched,
-                    "gps_dist_m": round(float(r["dist_m"]), 1) if r["dist_m"] is not None else None,
-                }
-            )
-
-        return {
-            "siri_ride_id": siri_ride_id,
-            "line_ref": line_ref,
-            "date": ride_date,
-            "vehicle_ref": vehicle_ref,
-            "stops": stops_out,
-        }
+        return prog
 
     @app.get("/api/stops/search")
     def api_search_stops(q: str = Query(..., min_length=1), limit: int = Query(15, ge=1, le=50)) -> list[dict[str, Any]]:
@@ -356,14 +290,47 @@ def create_app() -> FastAPI:
         return StreamingResponse(event_gen(), media_type="text/event-stream")
 
     @app.get("/api/jobs/{job_id}/export")
-    def api_export_job(job_id: str, lang: str = Query("he", pattern="^(he|en)$")) -> HTMLResponse:
+    def api_export_job(
+        job_id: str,
+        lang: str = Query("he", pattern="^(he|en)$"),
+        start_min: int | None = Query(None, ge=0, le=23 * 60 + 59),
+        end_min: int | None = Query(None, ge=0, le=23 * 60 + 59),
+        dows: str | None = Query(None, max_length=40),
+        active_id: str | None = Query(None, max_length=200),
+        timed_exit: bool = False,
+        car_parking_min: int = Query(0, ge=0, le=30),
+        show_car_on_map: bool = False,
+        sort_key: str = Query("d", pattern="^(d|w|o|a|dur)$"),
+        sort_asc: bool = False,
+        theme: str = Query("dark", pattern="^(dark|light)$"),
+        include_stops: bool = True,
+    ) -> HTMLResponse:
+        """Download a full self-contained HTML report (every option, section & measured ride) for a finished job."""
         job = job_manager.get(job_id)
         if not job or job.status != "done" or not job.result:
             raise HTTPException(status_code=404, detail="Completed analysis job not found")
-        html_doc = render_standalone_html(job.result, lang=lang)
-        orig_tag = (job.result.get("origin") or {}).get("stop_code") or "origin"
-        dest_tag = (job.result.get("dest") or {}).get("stop_code") or "dest"
-        filename = f"kav_emet_{orig_tag}_to_{dest_tag}.html"
+
+        view = {
+            "start_min": start_min,
+            "end_min": end_min,
+            "dows": dows,
+            "active_id": active_id,
+            "timed_exit": timed_exit,
+            "car_parking_min": car_parking_min,
+            "show_car_on_map": show_car_on_map,
+            "sort_key": sort_key,
+            "sort_asc": sort_asc,
+            "theme": theme,
+        }
+        ride_stops = None
+        if include_stops:
+            with db_session() as conn:
+                ride_stops = build_ride_stops_snapshot(conn, job.result)
+
+        html_doc = render_standalone_html(
+            job.result, lang=lang, view=view, ride_stops=ride_stops, carto_key=CARTO_API_KEY or ""
+        )
+        filename = export_filename(job.result)
         return HTMLResponse(
             content=html_doc,
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},

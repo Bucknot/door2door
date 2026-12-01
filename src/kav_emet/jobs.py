@@ -126,6 +126,19 @@ class JobManager:
         end_min: int = 8 * 60 + 45,
         end_date_iso: str | None = None,
     ) -> JobState:
+        params: dict[str, Any] = {
+            "mode": "stop",
+            "origin_stop_code": origin_stop_code,
+            "dest_stop_code": dest_stop_code,
+            "radius_m": radius_m,
+            "route_ids": list(route_ids) if route_ids else None,
+            "num_days": num_days,
+            "include_friday": include_friday,
+            "exclude_holidays": exclude_holidays,
+            "start_min": start_min,
+            "end_min": end_min,
+            "end_date": end_date_iso,
+        }
         job = JobState(
             id=uuid.uuid4().hex[:12],
             kind="analyze",
@@ -176,6 +189,7 @@ class JobManager:
                     job.progress = 1.0
                     job.message = "No direct lines found between these stops."
                     job.result = {
+                        "mode": "stop",
                         "origin": discovery["origin"],
                         "dest": discovery["dest"],
                         "radius_m": radius_m,
@@ -184,6 +198,8 @@ class JobManager:
                         "analyses": [],
                         "car_comparison": car_holder["data"],
                         "elapsed_sec": round(time.time() - t0, 1),
+                        "params": params,
+                        "generated_at": dt.datetime.now(IL_TZ).isoformat(timespec="seconds"),
                     }
                     self._emit(job)
                     return
@@ -267,6 +283,7 @@ class JobManager:
                 job.progress = 1.0
                 job.message = f"Done in {time.time() - t0:.1f}s"
                 job.result = {
+                    "mode": "stop",
                     "origin": discovery["origin"],
                     "dest": discovery["dest"],
                     "radius_m": radius_m,
@@ -278,6 +295,8 @@ class JobManager:
                     "analyses": analyses,
                     "car_comparison": car_holder["data"],
                     "elapsed_sec": round(time.time() - t0, 1),
+                    "params": params,
+                    "generated_at": dt.datetime.now(IL_TZ).isoformat(timespec="seconds"),
                 }
                 self._emit(job)
             except Exception as e:
@@ -307,6 +326,18 @@ class JobManager:
         end_date_iso: str | None = None,
         max_itineraries: int = 6,
     ) -> JobState:
+        params: dict[str, Any] = {
+            "mode": "address",
+            "max_walk_m": max_walk_m,
+            "allow_transfers": allow_transfers,
+            "num_days": num_days,
+            "include_friday": include_friday,
+            "exclude_holidays": exclude_holidays,
+            "start_min": start_min,
+            "end_min": end_min,
+            "end_date": end_date_iso,
+            "max_itineraries": max_itineraries,
+        }
         job = JobState(
             id=uuid.uuid4().hex[:12],
             kind="trip_analyze",
@@ -372,6 +403,8 @@ class JobManager:
                         "itineraries": [],
                         "car_comparison": car_holder["data"],
                         "elapsed_sec": round(time.time() - t0, 1),
+                        "params": params,
+                        "generated_at": dt.datetime.now(IL_TZ).isoformat(timespec="seconds"),
                     }
                     self._emit(job)
                     return
@@ -454,6 +487,8 @@ class JobManager:
                     "itineraries": evaluated,
                     "car_comparison": car_holder["data"],
                     "elapsed_sec": round(time.time() - t0, 1),
+                    "params": params,
+                    "generated_at": dt.datetime.now(IL_TZ).isoformat(timespec="seconds"),
                 }
                 self._emit(job)
             except Exception as e:
