@@ -13,7 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from kav_emet import __version__
-from kav_emet.car import get_google_quota_status
+from kav_emet.calendar_il import VALID_DOWS, normalize_days_of_week
+from kav_emet.car import fetch_car_profile, get_google_quota_status
 from kav_emet.config import CARTO_API_KEY, GTFS_ZIP_PATH
 from kav_emet.db import db_session, init_db
 from kav_emet.export_html import export_filename, render_standalone_html
@@ -33,6 +34,7 @@ class AnalyzeRequest(BaseModel):
     route_ids: list[int] | None = None
     num_days: int = Field(default=15, ge=3, le=40)
     include_friday: bool = False
+    days_of_week: list[str] | None = None
     exclude_holidays: bool = True
     start_min: int = Field(default=7 * 60 + 30, ge=0, le=1439)
     end_min: int = Field(default=8 * 60 + 45, ge=1, le=1439)
@@ -50,6 +52,7 @@ class TripAnalyzeRequest(BaseModel):
     allow_transfers: bool = True
     num_days: int = Field(default=15, ge=3, le=40)
     include_friday: bool = False
+    days_of_week: list[str] | None = None
     exclude_holidays: bool = True
     start_min: int = Field(default=7 * 60 + 30, ge=0, le=1439)
     end_min: int = Field(default=8 * 60 + 45, ge=1, le=1439)
@@ -71,6 +74,7 @@ class SaveCommuteRequest(BaseModel):
     radius_m: int = Field(default=0, ge=0, le=2000)
     preferred_start: str = "07:30"
     preferred_end: str = "08:45"
+    preferred_days: str | None = None
 
 
 class RefreshGtfsRequest(BaseModel):
@@ -92,7 +96,14 @@ def create_app() -> FastAPI:
         index_path = STATIC_DIR / "index.html"
         if not index_path.exists():
             return HTMLResponse("<h1>Kav Emet UI not found</h1>", status_code=404)
-        return FileResponse(index_path)
+        return FileResponse(
+            index_path,
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            },
+        )
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -186,6 +197,10 @@ def create_app() -> FastAPI:
     def api_start_trip_analyze(req: TripAnalyzeRequest) -> dict[str, Any]:
         if req.start_min >= req.end_min:
             raise HTTPException(status_code=400, detail="start_min must be earlier than end_min")
+        if req.days_of_week is not None:
+            valid = [d for d in req.days_of_week if d in VALID_DOWS]
+            if not valid:
+                raise HTTPException(status_code=400, detail="days_of_week must contain at least one valid day (Sun..Fri)")
         job = job_manager.start_address_analysis(
             origin_lat=req.origin_lat,
             origin_lon=req.origin_lon,
@@ -202,6 +217,7 @@ def create_app() -> FastAPI:
             end_min=req.end_min,
             end_date_iso=req.end_date,
             max_itineraries=req.max_itineraries,
+            days_of_week=req.days_of_week,
         )
         return {"job_id": job.id, "status": job.status}
 
@@ -226,6 +242,10 @@ def create_app() -> FastAPI:
     def api_start_analyze(req: AnalyzeRequest) -> dict[str, Any]:
         if req.start_min >= req.end_min:
             raise HTTPException(status_code=400, detail="start_min must be earlier than end_min")
+        if req.days_of_week is not None:
+            valid = [d for d in req.days_of_week if d in VALID_DOWS]
+            if not valid:
+                raise HTTPException(status_code=400, detail="days_of_week must contain at least one valid day (Sun..Fri)")
         job = job_manager.start_analysis(
             origin_stop_code=req.origin_stop_code,
             dest_stop_code=req.dest_stop_code,
@@ -237,8 +257,38 @@ def create_app() -> FastAPI:
             start_min=req.start_min,
             end_min=req.end_min,
             end_date_iso=req.end_date,
+            days_of_week=req.days_of_week,
         )
         return {"job_id": job.id, "status": job.status}
+
+    @app.get("/api/car/profile")
+    def api_car_profile(
+        olat: float = Query(...),
+        olon: float = Query(...),
+        dlat: float = Query(...),
+        dlon: float = Query(...),
+        day_type: str = Query(..., pattern="^(weekday|friday|Sun|Mon|Tue|Wed|Thu|Fri)$"),
+        job_id: str | None = Query(None, max_length=64),
+    ) -> dict[str, Any]:
+        """Fetch (or serve from SQLite cache) the historical car travel-time profile for a specific day of the week."""
+        prof = fetch_car_profile(olat, olon, dlat, dlon, day_type=day_type)
+        if prof is None:
+            raise HTTPException(status_code=404, detail="Car traffic profile unavailable for this route/day")
+        # Also attach into the active job's bundle so subsequent offline HTML exports include it
+        if job_id and day_type in VALID_DOWS:
+            job = job_manager.get(job_id)
+            if job and job.result and isinstance(job.result.get("car_comparison"), dict):
+                by_dow = job.result["car_comparison"].setdefault("by_dow", {})
+                by_dow[day_type] = {
+                    "provider": prof["provider"],
+                    "has_range": prof.get("has_range", False),
+                    "day_type": day_type,
+                    "distance_km": prof["distance_km"],
+                    "no_traffic_min": prof["no_traffic_min"],
+                    "peak_min": prof["peak_min"],
+                    "hourly": prof["hourly"],
+                }
+        return prof
 
     @app.post("/api/gtfs/refresh")
     def api_refresh_gtfs(req: RefreshGtfsRequest | None = None) -> dict[str, Any]:
@@ -353,14 +403,19 @@ def create_app() -> FastAPI:
     @app.post("/api/commutes")
     def api_save_commute(req: SaveCommuteRequest) -> dict[str, Any]:
         now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
+        clean_days: str | None = None
+        if req.preferred_days:
+            raw_days = [d.strip() for d in req.preferred_days.split(",") if d.strip() in VALID_DOWS]
+            if raw_days:
+                clean_days = ",".join(normalize_days_of_week(raw_days))
         with db_session() as conn:
             cur = conn.execute(
                 """INSERT INTO saved_commutes
                    (name, mode, origin_stop_code, dest_stop_code,
                     origin_label, origin_lat, origin_lon,
                     dest_label, dest_lat, dest_lon,
-                    radius_m, preferred_start, preferred_end, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    radius_m, preferred_start, preferred_end, preferred_days, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     req.name.strip(),
                     req.mode,
@@ -375,6 +430,7 @@ def create_app() -> FastAPI:
                     req.radius_m,
                     req.preferred_start,
                     req.preferred_end,
+                    clean_days,
                     now_iso,
                 ),
             )

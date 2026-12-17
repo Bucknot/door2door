@@ -77,7 +77,12 @@ def normalize_view(bundle: dict[str, Any], view: dict[str, Any] | None) -> dict[
     if isinstance(dows, str):
         dows = [d.strip() for d in dows.split(",")]
     dows = [d for d in (dows or []) if d in VALID_DOWS]
-    out["dows"] = dows or list(VALID_DOWS)
+    bundle_dows = bundle.get("days_of_week") or params.get("days_of_week")
+    if isinstance(bundle_dows, list):
+        bundle_dows = [d for d in VALID_DOWS if d in bundle_dows]
+    else:
+        bundle_dows = None
+    out["dows"] = dows or bundle_dows or list(VALID_DOWS)
 
     out["active_id"] = str(v["active_id"]) if v.get("active_id") not in (None, "") else None
     out["timed_exit"] = bool(v.get("timed_exit", False))

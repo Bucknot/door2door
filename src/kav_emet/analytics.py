@@ -349,9 +349,12 @@ def analyze_line_segment(
 
     trips.sort(key=lambda x: (x["d"], x["o"]))
 
-    # Scheduled board times & headway
+    # Scheduled board times & headway (both weekday and Friday for accurate live DOW filtering)
     board_times = get_scheduled_board_times(conn, line_ref, int(line_info["board_offset_sec"]), "weekday")
-    headway_window = compute_headway_in_window(board_times, start_min, end_min)
+    friday_board_times = get_scheduled_board_times(conn, line_ref, int(line_info["board_offset_sec"]), "friday")
+    all_friday = bool(dates) and all(d.weekday() == 4 for d in dates)
+    active_board_times = friday_board_times if (all_friday and friday_board_times) else board_times
+    headway_window = compute_headway_in_window(active_board_times, start_min, end_min)
 
     # Ghost bus & terminus punctuality from rides_execution
     ghost_stats = compute_ghost_bus_stats(conn, line_ref, operator_ref, date_strs, int(line_info["board_offset_sec"]), start_min, end_min)
@@ -437,6 +440,7 @@ def analyze_line_segment(
         "segments": segment_meta,
         "route_map_stops": route_map_stops,
         "schedule_board_times": board_times,
+        "schedule_board_times_friday": friday_board_times,
         "trips": trips,
     }
 
@@ -460,11 +464,11 @@ def compute_ghost_bus_stats(
         "avg_terminus_delay_min": None,
     }
     if not date_strs:
-        return {"overall": empty, "window": empty}
+        return {"overall": empty, "window": empty, "records": []}
 
     ph = ",".join("?" for _ in date_strs)
     rows = conn.execute(
-        f"""SELECT planned_start_ts, actual_start_ts
+        f"""SELECT dow, planned_start_ts, actual_start_ts
             FROM rides_execution
             WHERE line_ref = ? AND operator_ref = ? AND date IN ({ph})""",
         [line_ref, operator_ref, *date_strs],
@@ -492,11 +496,22 @@ def compute_ghost_bus_stats(
         }
 
     # Filter window by estimated arrival at boarding stop (planned_start + board_offset_sec)
+    # Also emit compact per-ride tuples [dow, est_board_min, executed_0_or_1, delay_min_or_none]
+    # so the frontend can recompute exact Ghost Bus % and Terminus Delay for any DOW & time-window filter.
     win_rows = []
+    records: list[list[Any]] = []
     for r in rows:
-        est_board_dt = dt.datetime.fromtimestamp(float(r["planned_start_ts"]) + board_offset_sec, tz=IL_TZ)
+        planned_ts = float(r["planned_start_ts"])
+        est_board_dt = dt.datetime.fromtimestamp(planned_ts + board_offset_sec, tz=IL_TZ)
         bm = est_board_dt.hour * 60 + est_board_dt.minute
         if start_min <= bm <= end_min:
             win_rows.append(r)
+        is_exec = 1 if r["actual_start_ts"] is not None else 0
+        delay_val: float | None = None
+        if is_exec:
+            d_min = (float(r["actual_start_ts"]) - planned_ts) / 60.0
+            if -10.0 <= d_min <= 60.0:
+                delay_val = round(d_min, 1)
+        records.append([r["dow"], bm, is_exec, delay_val])
 
-    return {"overall": _agg(rows), "window": _agg(win_rows)}
+    return {"overall": _agg(rows), "window": _agg(win_rows), "records": records}

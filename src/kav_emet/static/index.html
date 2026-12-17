@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <script>try{var _t=localStorage.getItem('d2d_theme');if(_t==='light'||_t==='dark')document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=14" />
+  <script>try{var _t=localStorage.getItem('d2d_theme');var _gc=function(n){var m=document.cookie.match(new RegExp('(?:^|;\\s*)'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null;};var _sc=function(n,v){var s=location.protocol==='https:'?'; Secure':'';document.cookie=n+'='+encodeURIComponent(v)+'; path=/; max-age=31536000; SameSite=Lax'+s;};var _p=new URLSearchParams(location.search);var _ql=_p.get('lang'),_qt=_p.get('theme');var _l=(_ql==='he'||_ql==='en')?_ql:null;var _th=(_qt==='light'||_qt==='dark')?_qt:null;if(_l){_sc('nanoclaw_lang',_l);localStorage.setItem('nanoclaw_lang',_l);}if(_th){_sc('nanoclaw_theme',_th);localStorage.setItem('nanoclaw_theme',_th);localStorage.setItem('d2d_theme',_th);}if(_ql||_qt){_p.delete('lang');_p.delete('theme');var _qs=_p.toString();history.replaceState(null,'',location.pathname+(_qs?'?'+_qs:'')+location.hash);}if(!_l){var _cl=_gc('nanoclaw_lang')||localStorage.getItem('nanoclaw_lang');_l=(_cl==='en'||_cl==='he')?_cl:'he';}if(!_th){var _ct=_gc('nanoclaw_theme')||localStorage.getItem('nanoclaw_theme')||_t;_th=(_ct==='light'||_ct==='dark')?_ct:'dark';}document.documentElement.lang=_l;document.documentElement.dir=_l==='he'?'rtl':'ltr';document.documentElement.setAttribute('data-theme',_th);}catch(e){}</script>
+  <link rel="stylesheet" href="/static/styles.css?v=16" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
 </head>
 <body>
@@ -35,6 +35,7 @@
         <span class="status-dot" id="statusDot"></span>
         <span id="statusText">...</span>
       </div>
+      <a class="btn btn-sm snap-hide" id="btnAppsPortal" href="/" style="text-decoration:none">אפליקציות</a>
       <button class="btn btn-sm snap-hide" id="btnRefreshGtfs"></button>
       <button class="btn btn-sm btn-accent" id="langToggle">English</button>
       <button class="btn btn-sm" id="themeToggle"></button>
@@ -140,9 +141,21 @@
           <button class="pill" data-days="22">22</button>
           <button class="pill" data-days="30">30</button>
         </div>
+        <div style="margin-top:9px">
+          <label id="lblFetchDows" style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px"></label>
+          <div class="pill-row" id="fetchDowPills">
+            <button class="pill active" data-fdow="WORK" id="fdowWORK"></button>
+            <button class="pill active" data-fdow="Sun" id="fdowSun"></button>
+            <button class="pill active" data-fdow="Mon" id="fdowMon"></button>
+            <button class="pill active" data-fdow="Tue" id="fdowTue"></button>
+            <button class="pill active" data-fdow="Wed" id="fdowWed"></button>
+            <button class="pill active" data-fdow="Thu" id="fdowThu"></button>
+            <button class="pill" data-fdow="Fri" id="fdowFri"></button>
+          </div>
+          <div class="fetch-dow-hint hidden" id="fetchDowHint"></div>
+        </div>
         <div class="check-row">
           <label><input type="checkbox" id="chkHolidays" checked /> <span id="lblExcludeHol"></span></label>
-          <label><input type="checkbox" id="chkFriday" /> <span id="lblIncFri"></span></label>
         </div>
       </div>
 
@@ -212,7 +225,25 @@
 
   <!-- Results Dashboard -->
   <main id="resultsArea" class="hidden">
-    <!-- Historical Car Drive Benchmark (TomTom) -->
+    <!-- Instant Client-Side Day-of-Week Filter Bar (controls ALL results & calculations below) -->
+    <div class="live-filter-bar" id="liveDowBar">
+      <div class="live-dow-left">
+        <strong class="live-dow-title" id="lblDowFilter"></strong>
+        <div class="pill-row" id="dowPills">
+          <button class="pill active" data-dow="ALL" id="dowALL"></button>
+          <button class="pill active" data-dow="Sun" id="dowSun"></button>
+          <button class="pill active" data-dow="Mon" id="dowMon"></button>
+          <button class="pill active" data-dow="Tue" id="dowTue"></button>
+          <button class="pill active" data-dow="Wed" id="dowWed"></button>
+          <button class="pill active" data-dow="Thu" id="dowThu"></button>
+          <button class="pill active hidden" data-dow="Fri" id="dowFri"></button>
+        </div>
+        <span class="dow-tip-hint" id="dowTipHint"></span>
+      </div>
+      <div class="card-note" id="resultMetaSummary"></div>
+    </div>
+
+    <!-- Historical Car Drive Benchmark -->
     <section class="car-compare-bar hidden" id="carCompareBar"></section>
 
     <!-- Winner Leaderboard -->
@@ -227,22 +258,8 @@
     <!-- Visual Leg-by-Leg Journey Strip (Address Mode) -->
     <div class="journey-strip hidden" id="journeyStrip"></div>
 
-    <!-- Instant Client-Side Day Filter Bar -->
-    <div class="live-filter-bar">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <strong style="font-size:12.5px;color:var(--muted)" id="lblDowFilter"></strong>
-        <div class="pill-row" id="dowPills">
-          <button class="pill active" data-dow="ALL" id="dowALL"></button>
-          <button class="pill active" data-dow="Sun" id="dowSun"></button>
-          <button class="pill active" data-dow="Mon" id="dowMon"></button>
-          <button class="pill active" data-dow="Tue" id="dowTue"></button>
-          <button class="pill active" data-dow="Wed" id="dowWed"></button>
-          <button class="pill active" data-dow="Thu" id="dowThu"></button>
-          <button class="pill active hidden" data-dow="Fri" id="dowFri"></button>
-        </div>
-      </div>
-      <div class="card-note" id="resultMetaSummary"></div>
-    </div>
+    <!-- Warning Banner when selected route has no real SIRI GPS data (GTFS timetable fallback) -->
+    <div class="fallback-banner hidden" id="fallbackBanner"></div>
 
     <!-- KPI Row -->
     <section class="kpi-grid" id="kpiGrid"></section>
@@ -372,6 +389,6 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="/static/app.js?v=15"></script>
+<script src="/static/app.js?v=18"></script>
 </body>
 </html>

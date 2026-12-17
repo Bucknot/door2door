@@ -33,7 +33,8 @@ def _synthesize_dedicated_track_trips(
     are absent, construct realistic per-date trips directly from official GTFS timetables.
     Returns (compact_trips_list, crossings_by_date_map: {date: [(board_ts, alight_ts), ...]}).
     """
-    board_times = get_scheduled_board_times(conn, int(leg["line_ref"]), int(leg["board_offset_sec"]), "weekday")
+    weekday_times = get_scheduled_board_times(conn, int(leg["line_ref"]), int(leg["board_offset_sec"]), "weekday")
+    friday_times = get_scheduled_board_times(conn, int(leg["line_ref"]), int(leg["board_offset_sec"]), "friday")
     sched_min = float(leg["scheduled_min"])
     sched_sec = sched_min * 60.0
 
@@ -43,7 +44,8 @@ def _synthesize_dedicated_track_trips(
     for d in dates:
         day_str = d.isoformat()
         dow = PY_TO_DOW[d.weekday()]
-        for hhmm in board_times:
+        day_board_times = friday_times if (d.weekday() == 4 and friday_times) else weekday_times
+        for hhmm in day_board_times:
             hh, mm = int(hhmm[:2]), int(hhmm[3:5])
             b_dt = dt.datetime(d.year, d.month, d.day, hh, mm, tzinfo=IL_TZ)
             b_ts = b_dt.timestamp()
@@ -127,7 +129,10 @@ def _build_leg_analysis(
     if is_dedicated_track_mode(mode):
         trips, ts_by_date = _synthesize_dedicated_track_trips(conn, leg, dates)
         board_times = get_scheduled_board_times(conn, int(leg["line_ref"]), int(leg["board_offset_sec"]), "weekday")
-        hw = compute_headway_in_window(board_times, start_min, end_min)
+        friday_board_times = get_scheduled_board_times(conn, int(leg["line_ref"]), int(leg["board_offset_sec"]), "friday")
+        all_friday = bool(dates) and all(d.weekday() == 4 for d in dates)
+        active_board_times = friday_board_times if (all_friday and friday_board_times) else board_times
+        hw = compute_headway_in_window(active_board_times, start_min, end_min)
         pattern_stops = get_route_pattern_stops(conn, int(leg["line_ref"]))
         seg_stops = [s for s in pattern_stops if int(leg["board_seq"]) <= int(s["stop_sequence"]) <= int(leg["alight_seq"])]
         route_map_stops = [
@@ -159,6 +164,7 @@ def _build_leg_analysis(
             "segments": [],
             "route_map_stops": route_map_stops,
             "schedule_board_times": board_times,
+            "schedule_board_times_friday": friday_board_times,
             "trips": trips,
         }
         return analysis, ts_by_date, "dedicated_track_gtfs"
@@ -171,14 +177,17 @@ def _build_leg_analysis(
         analysis["data_source"] = "siri_gps"
         return analysis, ts_by_date, "siri_gps"
 
-    # Graceful fallback if Stride has no GPS coverage for a rare/regional line
+    # Graceful fallback if Stride has no GPS coverage for a rare/regional/recently-changed line
+    orig_gps_count = len(analysis["trips"])
     trips, fallback_ts = _synthesize_dedicated_track_trips(conn, leg, dates)
     analysis["trips"] = trips
     analysis["data_source"] = "gtfs_fallback"
+    analysis["gps_trips_found"] = orig_gps_count
     all_durs = [t["dur"] for t in trips]
     win_durs = [t["dur"] for t in trips if start_min <= (t["h"] * 60 + t["m"]) <= end_min]
     analysis["overall"] = compute_stats(all_durs)
     analysis["window"] = compute_stats(win_durs)
+    analysis["reliability"] = {"score": None, "grade": "N/A", "breakdown": {}}
     return analysis, fallback_ts, "gtfs_fallback"
 
 
@@ -317,6 +326,7 @@ def evaluate_multimodal_itinerary(
                     "segments": la["segments"],
                     "route_map_stops": la["route_map_stops"],
                     "schedule_board_times": la["schedule_board_times"],
+                    "schedule_board_times_friday": la.get("schedule_board_times_friday") or [],
                 }
             ],
             "trips": e2e_trips,
@@ -409,6 +419,7 @@ def evaluate_multimodal_itinerary(
         "actual_wait_mean_min": round(statistics.mean(ref_tr), 1) if ref_tr else None,
         "actual_wait_p90_min": round(percentile(ref_tr, 90), 1) if ref_tr else None,
         "missed_connection_risk_pct": missed_risk_pct,
+        "leg2_headway_min": round(leg2_hw, 1),
         "matched_pairs": len(e2e_trips),
     }
 
@@ -435,18 +446,27 @@ def evaluate_multimodal_itinerary(
     win_stats = compute_stats(win_d2d)
     all_stats = compute_stats(all_d2d)
     ref_d2d = win_stats or all_stats
-    reliability = compute_reliability_grade(
-        combined_exec,
-        ref_d2d["median"] if ref_d2d else None,
-        ref_d2d["p90"] if ref_d2d else None,
-        sched_d2d_total,
-    )
 
-    combined_ds = (
-        "siri_gps"
-        if all(ds == "siri_gps" for ds in data_sources)
-        else ("dedicated_track_gtfs" if all(ds == "dedicated_track_gtfs" for ds in data_sources) else "hybrid_gps_rail")
-    )
+    if all(ds == "siri_gps" for ds in data_sources):
+        combined_ds = "siri_gps"
+    elif all(ds == "dedicated_track_gtfs" for ds in data_sources):
+        combined_ds = "dedicated_track_gtfs"
+    elif all(ds == "gtfs_fallback" for ds in data_sources):
+        combined_ds = "gtfs_fallback"
+    elif any(ds == "gtfs_fallback" for ds in data_sources):
+        combined_ds = "partial_gtfs_fallback"
+    else:
+        combined_ds = "hybrid_gps_rail"
+
+    if combined_ds == "gtfs_fallback":
+        reliability = {"score": None, "grade": "N/A", "breakdown": {}}
+    else:
+        reliability = compute_reliability_grade(
+            combined_exec,
+            ref_d2d["median"] if ref_d2d else None,
+            ref_d2d["p90"] if ref_d2d else None,
+            sched_d2d_total,
+        )
 
     return {
         "id": itinerary["id"],
@@ -484,6 +504,7 @@ def evaluate_multimodal_itinerary(
                 "segments": leg_analyses[i]["segments"],
                 "route_map_stops": leg_analyses[i]["route_map_stops"],
                 "schedule_board_times": leg_analyses[i]["schedule_board_times"],
+                "schedule_board_times_friday": leg_analyses[i].get("schedule_board_times_friday") or [],
             }
             for i in range(2)
         ],

@@ -9,8 +9,9 @@
       titleHtml: 'דלת לדלת <span class="brand-sep">/</span> <span class="brand-en">Door2Door</span>',
       subtitle: 'ניתוח זמני אמת מדלת לדלת • אוטובוסים (GPS), רכבת קלה, החלפות והשוואה לרכב פרטי',
       langBtn: 'English',
-      themeToLight: 'מצב בהיר',
-      themeToDark: 'מצב כהה',
+      appsPortal: '⊞ אפליקציות',
+      themeToLight: '☀️ מצב בהיר',
+      themeToDark: '🌙 מצב כהה',
       refreshGtfs: 'עדכן GTFS',
       statusReady: (stops, cached) => `${stops.toLocaleString()} תחנות • ${cached} ימי-קו במטמון`,
       statusNoGtfs: 'נדרש אינדוקס GTFS',
@@ -45,6 +46,9 @@
       lblRadius: 'רדיוס תחנות סמוכות (הליכה)',
       rad0: 'תחנה מדויקת',
       lblLookback: 'ימי היסטוריה לניתוח',
+      lblFetchDows: 'ימי שבוע לניתוח',
+      fdowWork: 'א׳–ה׳',
+      fetchDowAddedHint: 'נוספו ימים שלא נמשכו עדיין — לחץ ״נתח״ לעדכון',
       lblExcludeHol: 'סנן חגים ישראליים',
       lblIncFri: 'כלול ימי שישי',
       lblWindow: 'חלון שעות נסיעה (מתעדכן מיידית)',
@@ -83,7 +87,9 @@
       optLines: 'קווים שנבחרו',
       optLinesSub: n => `${n} קווים ישירים זמינים`,
       optLookback: 'תקופת ניתוח',
-      optLookbackVal: n => `${n} ימי עבודה`,
+      optLookbackVal: n => `${n} ימים`,
+      optDaysOfWeek: 'ימי שבוע שנותחו',
+      optActiveDays: 'סינון ימים פעיל',
       optFriday: 'כולל ימי שישי',
       optHolidays: 'החרגת חגים',
       optHolidaysSkipped: n => `${n} ימי חג הוחרגו`,
@@ -120,6 +126,12 @@
       srcGps: 'GPS אמיתי',
       srcRail: 'מסילה ייעודית (לו״ז)',
       srcHybrid: 'היברידי GPS + מסילה',
+      srcFallback: 'לו״ז בלבד (אין GPS)',
+      srcPartialFallback: 'חלקי: GPS + לו״ז בלבד',
+      fallbackWarnFull: '⚠️ <strong>אין נתוני GPS אמיתיים לקו זה בימים ובתאריכים שנבחרו</strong> (ייתכן שהקו חדש, החליף מפעיל לאחרונה, או לא פעל בימים אלו). כל הנסיעות המוצגות הן הערכת לוח זמנים רשמי (GTFS) בלבד ואינן משקפות פקקים אמיתיים.',
+      fallbackWarnPartial: '⚠️ <strong>חלק ממקטעי המסלול חסרים נתוני GPS אמיתיים</strong> בימים שנבחרו ומוערכים לפי לוח זמנים רשמי (GTFS) בלבד.',
+      segInsightFallback: '<strong>אין דגימות GPS למקטעים:</strong> מוצגת הערכת לוח זמנים רשמי בלבד — לא ניתן לזהות צווארי בקבוק אמיתיים.',
+      mStopsFallbackNote: 'אין נתוני GPS אמיתיים לנסיעה זו — הנתונים חושבו מהערכת לוח זמנים (GTFS) בלבד.',
       directTag: 'ישיר',
       transferTag: 'החלפה 1',
       doorToDoor: 'מדלת לדלת',
@@ -152,7 +164,10 @@
         `תחנה: ${stop}<br/>` +
         `מניח בדיקת זמן אמת לפני היציאה מהבית (חוסך ~${Math.max(0, realW - 2).toFixed(1)} ד׳ לעומת חציון הגעה אקראית ${realW} ד׳${gapMed ? `, מרווח ${gapMed} ד׳` : ''}).`,
       transferStep: (hub, w, risk) => `החלפה ב${hub}: ${w} ד׳ בפועל${risk !== null ? ` (${risk}% סיכון פספוס)` : ''}`,
-      lblDowFilter: 'סינון ימי שבוע (מיידי):',
+      lblDowFilter: 'סינון כל התוצאות והחישובים לפי ימי שבוע:',
+      dowTipHint: 'קליק לסינון • קליק כפול ליום בודד',
+      dowUnfetchedTip: 'לא נכלל בשאילתה — בחר יום זה למעלה ולחץ ״נתח״',
+      dowFilteredSummary: (n, tot, daysStr) => `${n}/${tot} ימים (${daysStr})`,
       dowShort: { ALL: 'הכל', Sun: 'א׳', Mon: 'ב׳', Tue: 'ג׳', Wed: 'ד׳', Thu: 'ה׳', Fri: 'ו׳' },
       dowFull: { Sun: 'ראשון', Mon: 'שני', Tue: 'שלישי', Wed: 'רביעי', Thu: 'חמישי', Fri: 'שישי' },
       minUnit: 'דק׳',
@@ -192,11 +207,12 @@
       histTitle: 'התפלגות זמני הגעה (בחלון שנבחר)',
       histNote: 'קבוצות של 2 דקות',
       dowTitle: 'השוואה לפי ימי השבוע',
-      dowNote: 'עמודה = ממוצע • נקודה = חציון • קו = אחוזון 90',
+      dowNote: 'עמודה = ממוצע • נקודה = חציון • קו = אחוזון 90 • קליק על עמודה לסינון',
       schedTitle: 'לוח יציאות מתוכנן מול GPS בפועל (מקטע ראשון)',
       schedLegend: 'מתוכנן → חציון GPS בפועל (עמוד על שעה לצפייה בימים אחרונים)',
       schedWinLbl: 'יציאות בחלון השעות שנבחר:',
       schedAllLbl: 'כל היציאות ביום חול:',
+      schedAllLblFri: 'כל היציאות ביום שישי:',
       schedTip: (plan, medAct, delay, p90Act, n, recent) =>
         `<strong>יציאה מתוכננת: ${plan}</strong><br/>` +
         `חציון הגעה בפועל (GPS): <b>${medAct}</b> (${delay >= 0 ? '+' : ''}${delay} ד׳)<br/>` +
@@ -255,6 +271,11 @@
       carSourceGoogle: 'Google Routes (תנועה + Waze)',
       carSourceTag: 'תנועה היסטורית (TomTom)',
       carSourceFallback: 'TomTom (גיבוי)',
+      carDowBaseline: 'ממוצע יום חול',
+      carDowExact: days => `תנועת ${days}`,
+      carLoadDowOne: day => `🔄 טען פקקי יום ${day}`,
+      carLoadDowMulti: '🔄 טען פקקים לימים שנבחרו',
+      carLoadingDow: 'טוען פקקי יום...',
       carFreeFlow: (f, d) => `כביש פנוי: ${f} ד׳ (${d > 0.4 ? `+${d} ד׳ פקקים` : 'ללא פקקים'})`,
       carRangeSub: (typ, pess) => `טיפוסי ${typ} ד׳ • תרחיש פקקים כבד ${pess} ד׳`,
       carDist: km => `${km} ק״מ נסיעה`,
@@ -281,8 +302,9 @@
       titleHtml: '<span class="brand-en">Door2Door</span> <span class="brand-sep">/</span> דלת לדלת',
       subtitle: 'Real Door-to-Door Commute Analytics • Bus GPS, Light Rail, Transfers & Car Traffic',
       langBtn: 'עברית',
-      themeToLight: 'Light Mode',
-      themeToDark: 'Dark Mode',
+      appsPortal: '⊞ Apps',
+      themeToLight: '☀️ Light Mode',
+      themeToDark: '🌙 Dark Mode',
       refreshGtfs: 'Refresh GTFS',
       statusReady: (stops, cached) => `${stops.toLocaleString()} stops • ${cached} route-days cached`,
       statusNoGtfs: 'GTFS index needed',
@@ -316,7 +338,10 @@
       lblTimedExit: 'Timed exit via live app (2m wait)',
       lblRadius: 'Nearby Stops Radius',
       rad0: 'Exact Stop',
-      lblLookback: 'Historical Weekdays',
+      lblLookback: 'Historical Days',
+      lblFetchDows: 'Days of Week to Analyze',
+      fdowWork: 'Sun–Thu',
+      fetchDowAddedHint: 'Added days not in current results — click Analyze to fetch',
       lblExcludeHol: 'Exclude Israeli Holidays',
       lblIncFri: 'Include Fridays',
       lblWindow: 'Target Time Window (live filter)',
@@ -355,7 +380,9 @@
       optLines: 'Selected lines',
       optLinesSub: n => `${n} direct lines available`,
       optLookback: 'Lookback period',
-      optLookbackVal: n => `${n} workdays`,
+      optLookbackVal: n => `${n} days`,
+      optDaysOfWeek: 'Days of week analyzed',
+      optActiveDays: 'Active day filter',
       optFriday: 'Fridays included',
       optHolidays: 'Holidays excluded',
       optHolidaysSkipped: n => `${n} holiday days skipped`,
@@ -392,6 +419,12 @@
       srcGps: 'Measured GPS',
       srcRail: 'Dedicated Track (GTFS)',
       srcHybrid: 'Hybrid GPS + Rail',
+      srcFallback: 'Timetable Only (No GPS)',
+      srcPartialFallback: 'Partial GPS + Timetable',
+      fallbackWarnFull: '⚠️ <strong>No real SIRI GPS data was found for this bus line on the selected dates/days</strong> (the line may be new, recently changed operator, or had no coverage on these days). All rides shown are static GTFS timetable estimates only and do not reflect real traffic.',
+      fallbackWarnPartial: '⚠️ <strong>One leg of this itinerary has no SIRI GPS data</strong> on the selected days and falls back to static GTFS timetable estimates.',
+      segInsightFallback: '<strong>No GPS segment data:</strong> Times shown are static GTFS timetable estimates only — real bottlenecks cannot be measured.',
+      mStopsFallbackNote: 'No real GPS telemetry is available for this ride — times are static GTFS timetable estimates only.',
       directTag: 'Direct',
       transferTag: '1 Transfer',
       doorToDoor: 'Door-to-Door',
@@ -424,7 +457,10 @@
         `Stop: ${stop}<br/>` +
         `Assumes live tracking before leaving home (saves ~${Math.max(0, realW - 2).toFixed(1)}m vs. ${realW}m random-arrival median${gapMed ? `, every ${gapMed}m` : ''}).`,
       transferStep: (hub, w, risk) => `Transfer @ ${hub}: ${w}m actual${risk !== null ? ` (${risk}% long-wait risk)` : ''}`,
-      lblDowFilter: 'Filter Days of Week (instant):',
+      lblDowFilter: 'Filter all results & calculations by day:',
+      dowTipHint: 'Click to toggle • Double-click to solo',
+      dowUnfetchedTip: 'Not in fetched data — select this day above and click Analyze',
+      dowFilteredSummary: (n, tot, daysStr) => `${n}/${tot}d (${daysStr})`,
       dowShort: { ALL: 'All', Sun: 'Sun', Mon: 'Mon', Tue: 'Tue', Wed: 'Wed', Thu: 'Thu', Fri: 'Fri' },
       dowFull: { Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday' },
       minUnit: 'min',
@@ -464,11 +500,12 @@
       histTitle: 'Duration Distribution (Filtered Window)',
       histNote: '2-minute buckets',
       dowTitle: 'Day-of-Week Comparison',
-      dowNote: 'Bar = Mean • Dot = Median • Whisker = P90',
+      dowNote: 'Bar = Mean • Dot = Median • Whisker = P90 • Click bar to filter',
       schedTitle: 'Scheduled vs. Actual GPS Departures (First Leg)',
       schedLegend: 'Planned → Actual GPS median (hover any slot for recent days)',
       schedWinLbl: 'Departures in Selected Window:',
       schedAllLbl: 'All Weekday Departures:',
+      schedAllLblFri: 'All Friday Departures:',
       schedTip: (plan, medAct, delay, p90Act, n, recent) =>
         `<strong>Planned Departure: ${plan}</strong><br/>` +
         `Actual GPS Median: <b>${medAct}</b> (${delay >= 0 ? '+' : ''}${delay}m)<br/>` +
@@ -527,6 +564,11 @@
       carSourceGoogle: 'Google Routes (Waze + Traffic)',
       carSourceTag: 'Historical Traffic (TomTom)',
       carSourceFallback: 'TomTom (Fallback)',
+      carDowBaseline: 'Weekday baseline',
+      carDowExact: days => `${days} traffic`,
+      carLoadDowOne: day => `🔄 Load ${day} traffic`,
+      carLoadDowMulti: '🔄 Load traffic for selected days',
+      carLoadingDow: 'Loading day traffic...',
       carFreeFlow: (f, d) => `Free-flow: ${f}m (${d > 0.4 ? `+${d}m traffic` : 'no traffic'})`,
       carRangeSub: (typ, pess) => `Typical ${typ}m • Heavy rush ${pess}m`,
       carDist: km => `${km} km drive`,
@@ -550,6 +592,10 @@
     },
   };
 
+  const ALL_DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  const WORK_DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
+  const JS_DOW_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
   const STATE = {
     lang: 'he',
     mode: 'address', // 'address' | 'stop'
@@ -566,10 +612,12 @@
     endMin: 8 * 60 + 45,
     discoveredLines: [],
     selectedRouteIds: new Set(),
-    dows: new Set(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']),
+    fetchDows: new Set(WORK_DOWS),
+    dows: new Set(WORK_DOWS),
     activeJobId: null,
     bundle: null,
     activeIdx: 0,
+    activeId: null,
     sortKey: 'd',
     sortAsc: false,
     commutes: [],
@@ -580,6 +628,7 @@
     pinTarget: 'origin',
     carParkingMin: 0,
     showCarOnMap: false,
+    carDowLoading: false,
   };
 
   // Offline HTML report: the exporter inlines this SPA and embeds the full result payload here.
@@ -719,6 +768,11 @@
     $('uiTitle').innerHTML = t.titleHtml;
     $('uiSubtitle').textContent = t.subtitle;
     $('langToggle').textContent = t.langBtn;
+    const portalLink = $('btnAppsPortal');
+    if (portalLink) {
+      portalLink.textContent = t.appsPortal;
+      portalLink.href = `${location.protocol}//${location.hostname}:8443/`;
+    }
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
     $('themeToggle').textContent = isLight ? t.themeToDark : t.themeToLight;
     $('btnRefreshGtfs').textContent = t.refreshGtfs;
@@ -741,8 +795,13 @@
     $('lblRadius').textContent = t.lblRadius;
     $('rad0').textContent = t.rad0;
     $('lblLookback').textContent = t.lblLookback;
+    if ($('lblFetchDows')) $('lblFetchDows').textContent = t.lblFetchDows;
+    if ($('fdowWORK')) $('fdowWORK').textContent = t.fdowWork;
+    ALL_DOWS.forEach(k => {
+      if ($('fdow' + k)) $('fdow' + k).textContent = t.dowShort[k];
+    });
     $('lblExcludeHol').textContent = t.lblExcludeHol;
-    $('lblIncFri').textContent = t.lblIncFri;
+    if ($('lblIncFri')) $('lblIncFri').textContent = t.lblIncFri;
     $('lblWindow').textContent = t.lblWindow;
     $('preMorn').textContent = t.preMorn;
     $('preAft').textContent = t.preAft;
@@ -757,9 +816,12 @@
 
     $('leaderNote').textContent = t.leaderNote;
     $('lblDowFilter').textContent = t.lblDowFilter;
+    if ($('dowTipHint')) $('dowTipHint').textContent = t.dowTipHint;
     ['ALL', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'].forEach(k => {
       $('dow' + k).textContent = t.dowShort[k];
     });
+    syncFetchDowPills();
+    syncDowPills();
     $('hourlyNote').textContent = t.hourlyNote;
     $('segTitle').textContent = t.segTitle;
     $('segNote').textContent = t.segNote;
@@ -798,16 +860,30 @@
     if (STATE.bundle) renderResults();
   }
 
-  // LocalStorage Persistence (Theme, Preferences & Recent Searches)
+  // Shared Cross-App Cookie + LocalStorage Persistence (Theme, Language, Preferences & Recent Searches)
   const LS_THEME = 'd2d_theme';
   const LS_PREFS = 'd2d_prefs_v1';
   const LS_RECENT = 'd2d_recent_searches_v1';
+
+  function getSharedCookie(name) {
+    const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+
+  function setSharedCookie(name, val) {
+    const sec = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${name}=${encodeURIComponent(val)}; path=/; max-age=31536000; SameSite=Lax${sec}`;
+  }
 
   function savePrefs() {
     if (SNAP) return; // never overwrite live-app preferences from an opened report
     try {
       const theme = document.documentElement.getAttribute('data-theme') || 'dark';
       localStorage.setItem(LS_THEME, theme);
+      localStorage.setItem('nanoclaw_theme', theme);
+      localStorage.setItem('nanoclaw_lang', STATE.lang);
+      setSharedCookie('nanoclaw_theme', theme);
+      setSharedCookie('nanoclaw_lang', STATE.lang);
       const data = {
         theme,
         lang: STATE.lang,
@@ -821,7 +897,8 @@
         showCarOnMap: STATE.showCarOnMap,
         allowTransfers: $('chkTransfers') ? $('chkTransfers').checked : true,
         timedExit: $('chkTimedExit') ? $('chkTimedExit').checked : false,
-        includeFriday: $('chkFriday') ? $('chkFriday').checked : false,
+        includeFriday: STATE.fetchDows.has('Fri'),
+        fetchDows: ALL_DOWS.filter(d => STATE.fetchDows.has(d)),
         excludeHolidays: $('chkHolidays') ? $('chkHolidays').checked : true,
         originPlace: STATE.originPlace,
         destPlace: STATE.destPlace,
@@ -834,15 +911,24 @@
 
   function loadPrefs() {
     try {
-      const theme = localStorage.getItem(LS_THEME);
+      const sharedTheme = getSharedCookie('nanoclaw_theme') || localStorage.getItem('nanoclaw_theme');
+      const sharedLang = getSharedCookie('nanoclaw_lang') || localStorage.getItem('nanoclaw_lang');
+      const theme = (sharedTheme === 'light' || sharedTheme === 'dark') ? sharedTheme : localStorage.getItem(LS_THEME);
       if (theme === 'light' || theme === 'dark') {
         document.documentElement.setAttribute('data-theme', theme);
+      }
+      if (sharedLang === 'he' || sharedLang === 'en') {
+        STATE.lang = sharedLang;
       }
       const raw = localStorage.getItem(LS_PREFS);
       if (!raw) return false;
       const p = JSON.parse(raw);
-      if (p.theme === 'light' || p.theme === 'dark') document.documentElement.setAttribute('data-theme', p.theme);
-      if (p.lang === 'he' || p.lang === 'en') STATE.lang = p.lang;
+      if (!sharedTheme && (p.theme === 'light' || p.theme === 'dark')) {
+        document.documentElement.setAttribute('data-theme', p.theme);
+      }
+      if (!sharedLang && (p.lang === 'he' || p.lang === 'en')) {
+        STATE.lang = p.lang;
+      }
       if (p.mode === 'address' || p.mode === 'stop') STATE.mode = p.mode;
       if (typeof p.maxWalkM === 'number') STATE.maxWalkM = Math.max(200, Math.min(2000, p.maxWalkM));
       if (typeof p.radiusM === 'number') STATE.radiusM = p.radiusM;
@@ -855,7 +941,12 @@
       if (typeof p.showCarOnMap === 'boolean') STATE.showCarOnMap = p.showCarOnMap;
       if ($('chkTransfers') && typeof p.allowTransfers === 'boolean') $('chkTransfers').checked = p.allowTransfers;
       if ($('chkTimedExit') && typeof p.timedExit === 'boolean') $('chkTimedExit').checked = p.timedExit;
-      if ($('chkFriday') && typeof p.includeFriday === 'boolean') $('chkFriday').checked = p.includeFriday;
+      if (Array.isArray(p.fetchDows)) {
+        const clean = p.fetchDows.filter(d => ALL_DOWS.includes(d));
+        if (clean.length) STATE.fetchDows = new Set(clean);
+      } else if (typeof p.includeFriday === 'boolean') {
+        STATE.fetchDows = new Set(p.includeFriday ? ALL_DOWS : WORK_DOWS);
+      }
       if ($('chkHolidays') && typeof p.excludeHolidays === 'boolean') $('chkHolidays').checked = p.excludeHolidays;
       if (p.originPlace && p.originPlace.lat) STATE.originPlace = p.originPlace;
       if (p.destPlace && p.destPlace.lat) STATE.destPlace = p.destPlace;
@@ -894,6 +985,7 @@
           maxWalkM: STATE.maxWalkM,
           startMin: STATE.startMin,
           endMin: STATE.endMin,
+          fetchDows: ALL_DOWS.filter(d => STATE.fetchDows.has(d)),
           ts: Date.now(),
         }
       : {
@@ -904,6 +996,7 @@
           radiusM: STATE.radiusM,
           startMin: STATE.startMin,
           endMin: STATE.endMin,
+          fetchDows: ALL_DOWS.filter(d => STATE.fetchDows.has(d)),
           ts: Date.now(),
         };
     const prev = loadRecentSearches().filter(x => x.key !== entry.key);
@@ -955,6 +1048,13 @@
           STATE.endMin = r.endMin;
           syncTimeSelects();
           syncPresetHighlight(`${fmtMin(r.startMin)}-${fmtMin(r.endMin)}`);
+        }
+        if (Array.isArray(r.fetchDows)) {
+          const clean = r.fetchDows.filter(d => ALL_DOWS.includes(d));
+          if (clean.length) {
+            STATE.fetchDows = new Set(clean);
+            syncFetchDowPills();
+          }
         }
         if (STATE.mode === 'address') {
           STATE.originPlace = r.originPlace;
@@ -1052,6 +1152,13 @@
           STATE.endMin = toM(item.preferred_end);
           syncTimeSelects();
           syncPresetHighlight(`${item.preferred_start}-${item.preferred_end}`);
+        }
+        if (item.preferred_days) {
+          const parsed = String(item.preferred_days).split(',').map(s => s.trim()).filter(d => ALL_DOWS.includes(d));
+          if (parsed.length) {
+            STATE.fetchDows = new Set(parsed);
+            syncFetchDowPills();
+          }
         }
         if (m === 'address') {
           STATE.originPlace = { kind: 'address', label: item.origin_label, lat: item.origin_lat, lon: item.origin_lon };
@@ -1413,6 +1520,8 @@
       recordRecentSearch();
 
       let endpoint, payload, title;
+      const reqDows = ALL_DOWS.filter(d => STATE.fetchDows.has(d));
+      const useDows = reqDows.length ? reqDows : [...WORK_DOWS];
       if (isAddr) {
         endpoint = '/api/trip/analyze';
         title = T().progressAddrTitle;
@@ -1426,7 +1535,8 @@
           max_walk_m: STATE.maxWalkM,
           allow_transfers: $('chkTransfers').checked,
           num_days: STATE.numDays,
-          include_friday: $('chkFriday').checked,
+          include_friday: useDows.includes('Fri'),
+          days_of_week: useDows,
           exclude_holidays: $('chkHolidays').checked,
           start_min: STATE.startMin,
           end_min: STATE.endMin,
@@ -1440,7 +1550,8 @@
           radius_m: STATE.radiusM,
           route_ids: STATE.selectedRouteIds.size ? [...STATE.selectedRouteIds] : null,
           num_days: STATE.numDays,
-          include_friday: $('chkFriday').checked,
+          include_friday: useDows.includes('Fri'),
+          days_of_week: useDows,
           exclude_holidays: $('chkHolidays').checked,
           start_min: STATE.startMin,
           end_min: STATE.endMin,
@@ -1458,10 +1569,12 @@
         full => {
           setLoadingState(false);
           btn.disabled = false;
-          applyStaticStrings();
           STATE.bundle = full.result;
           STATE.activeIdx = 0;
-          $('dowFri').classList.toggle('hidden', !$('chkFriday').checked);
+          STATE.activeId = null;
+          const avail = getBundleAvailableDows(STATE.bundle);
+          STATE.dows = new Set(avail);
+          applyStaticStrings();
           $('btnExportHtml').classList.remove('hidden');
           $('resultsArea').classList.remove('hidden');
           renderResults();
@@ -1478,6 +1591,133 @@
       applyStaticStrings();
       alert(e.message);
     }
+  }
+
+  function isoDateToDow(isoStr) {
+    if (!isoStr || typeof isoStr !== 'string') return null;
+    const d = new Date(isoStr + 'T12:00:00Z');
+    return Number.isNaN(d.getTime()) ? null : JS_DOW_NAMES[d.getUTCDay()];
+  }
+
+  function getBundleAvailableDows(bundle) {
+    if (!bundle) return [...WORK_DOWS];
+    const found = new Set();
+    const explicit = bundle.days_of_week || (bundle.params && bundle.params.days_of_week);
+    if (Array.isArray(explicit)) {
+      explicit.forEach(d => { if (ALL_DOWS.includes(d)) found.add(d); });
+    }
+    (bundle.dates || []).forEach(iso => {
+      const w = isoDateToDow(iso);
+      if (w && ALL_DOWS.includes(w)) found.add(w);
+    });
+    const list = bundle.mode === 'address' ? (bundle.itineraries || []) : (bundle.analyses || []);
+    list.forEach(item => {
+      (item.trips || []).forEach(tr => {
+        if (ALL_DOWS.includes(tr.w)) found.add(tr.w);
+      });
+    });
+    const ordered = ALL_DOWS.filter(d => found.has(d));
+    return ordered.length ? ordered : [...WORK_DOWS];
+  }
+
+  function getFilteredDatesCount(bundle, dows) {
+    const dates = (bundle && bundle.dates) || [];
+    if (!dates.length) return 0;
+    let cnt = 0;
+    for (const iso of dates) {
+      const w = isoDateToDow(iso);
+      if (w && dows.has(w)) cnt += 1;
+    }
+    return cnt;
+  }
+
+  function isFridayOnlyFilter(dows) {
+    return dows.size === 1 && dows.has('Fri');
+  }
+
+  function getActiveBoardTimes(leg, dows) {
+    if (isFridayOnlyFilter(dows) && Array.isArray(leg.schedule_board_times_friday) && leg.schedule_board_times_friday.length) {
+      return leg.schedule_board_times_friday;
+    }
+    return leg.schedule_board_times || [];
+  }
+
+  // Recompute exact Ghost Bus Rate & Terminus Delay live for the active days of week and time window
+  function computeLiveGhostFromRecords(records, startMin, endMin, dows) {
+    if (!Array.isArray(records) || !records.length) return null;
+    const dayRecs = records.filter(r => dows.has(r[0]));
+    if (!dayRecs.length) {
+      return { planned: 0, executed: 0, ghost_count: 0, execution_rate_pct: null, ghost_rate_pct: null, avg_terminus_delay_min: null };
+    }
+    const winRecs = dayRecs.filter(r => r[1] >= startMin && r[1] <= endMin);
+    const useRecs = winRecs.length >= 5 ? winRecs : dayRecs;
+    const planned = useRecs.length;
+    let executed = 0;
+    const delays = [];
+    for (const r of useRecs) {
+      if (r[2]) {
+        executed += 1;
+        if (r[3] != null) delays.push(r[3]);
+      }
+    }
+    const ghost = planned - executed;
+    return {
+      planned,
+      executed,
+      ghost_count: ghost,
+      execution_rate_pct: Math.round((1000 * executed) / planned) / 10,
+      ghost_rate_pct: Math.round((1000 * ghost) / planned) / 10,
+      avg_terminus_delay_min: delays.length ? Math.round(mean(delays) * 10) / 10 : null,
+    };
+  }
+
+  function computeLiveItineraryGhost(it, startMin, endMin, dows) {
+    const legs = it.legs || [];
+    if (!legs.length) return it.ghost_summary;
+    if (legs.length === 1) {
+      const recs = legs[0].ghost_buses && legs[0].ghost_buses.records;
+      const live = computeLiveGhostFromRecords(recs, startMin, endMin, dows);
+      return live || it.ghost_summary;
+    }
+    const recs0 = legs[0].ghost_buses && legs[0].ghost_buses.records;
+    const recs1 = legs[1].ghost_buses && legs[1].ghost_buses.records;
+    const live0 = computeLiveGhostFromRecords(recs0, startMin, endMin, dows);
+    const live1 = computeLiveGhostFromRecords(recs1, startMin, Math.min(1439, endMin + 35), dows);
+    if (!live0 && !live1) return it.ghost_summary;
+    const fb0 = legs[0].ghost_buses && (legs[0].ghost_buses.window.planned >= 5 ? legs[0].ghost_buses.window : legs[0].ghost_buses.overall);
+    const fb1 = legs[1].ghost_buses && (legs[1].ghost_buses.window.planned >= 5 ? legs[1].ghost_buses.window : legs[1].ghost_buses.overall);
+    const g0 = live0 || fb0 || { planned: 0, executed: 0, ghost_count: 0, execution_rate_pct: null, avg_terminus_delay_min: null };
+    const g1 = live1 || fb1 || { planned: 0, executed: 0, ghost_count: 0, execution_rate_pct: null, avg_terminus_delay_min: null };
+    const e1 = g0.execution_rate_pct != null ? g0.execution_rate_pct : 96.0;
+    const e2 = g1.execution_rate_pct != null ? g1.execution_rate_pct : 96.0;
+    const combinedExec = Math.round(((e1 / 100) * (e2 / 100)) * 1000) / 10;
+    return {
+      planned: (g0.planned || 0) + (g1.planned || 0),
+      executed: (g0.executed || 0) + (g1.executed || 0),
+      ghost_count: (g0.ghost_count || 0) + (g1.ghost_count || 0),
+      execution_rate_pct: combinedExec,
+      ghost_rate_pct: Math.round((100 - combinedExec) * 10) / 10,
+      avg_terminus_delay_min: g0.avg_terminus_delay_min ?? null,
+    };
+  }
+
+  function computeLiveTransferStats(baseStats, filteredTrips, leg1) {
+    if (!baseStats) return null;
+    const waits = filteredTrips.map(x => x.transfer_wait_min).filter(v => typeof v === 'number' && !Number.isNaN(v));
+    if (!waits.length) {
+      return { ...baseStats, actual_wait_mean_min: null, actual_wait_p90_min: null, missed_connection_risk_pct: null };
+    }
+    const leg2LiveHw = leg1 ? computeLiveSchedHeadway(getActiveBoardTimes(leg1, STATE.dows), STATE.startMin, Math.min(1439, STATE.endMin + 35)) : null;
+    const leg2Hw = (leg2LiveHw && leg2LiveHw.avg_headway_min) || baseStats.leg2_headway_min || 12.0;
+    const trWalk = Number(baseStats.transfer_walk_min || 0);
+    const longThresh = Math.max(12.0, trWalk + leg2Hw * 0.9);
+    const missedPct = Math.round((1000 * waits.filter(w => w >= longThresh).length) / waits.length) / 10;
+    return {
+      ...baseStats,
+      actual_wait_mean_min: Math.round(mean(waits) * 10) / 10,
+      actual_wait_p90_min: Math.round(pct(waits, 90) * 10) / 10,
+      missed_connection_risk_pct: missedPct,
+    };
   }
 
   // Compute live empirical median wait (from same-day GPS boarding gaps in active window & days)
@@ -1570,7 +1810,8 @@
       const mapped = (bundle.itineraries || []).map(it => {
         const baseWait = Number(it.initial_wait_min || 0);
         const leg0 = it.legs[0];
-        const liveSchedHw = computeLiveSchedHeadway(leg0.schedule_board_times, STATE.startMin, STATE.endMin);
+        const leg0BoardTimes = getActiveBoardTimes(leg0, STATE.dows);
+        const liveSchedHw = computeLiveSchedHeadway(leg0BoardTimes, STATE.startMin, STATE.endMin);
         const hwActive = liveSchedHw && liveSchedHw.avg_headway_min != null
           ? liveSchedHw.avg_headway_min
           : (leg0.headway_window ? leg0.headway_window.avg_headway_min : null);
@@ -1619,15 +1860,18 @@
         const targetSchedWait = timedExit ? 2.0 : schedWaitActive;
         const adjSched = Math.round(Math.max(1, it.scheduled_d2d_min - baseSchedWait + targetSchedWait) * 10) / 10;
 
-        const winDurs = adjTrips
-          .filter(tr => STATE.dows.has(tr.w) && (tr.h * 60 + tr.m) >= STATE.startMin && (tr.h * 60 + tr.m) <= STATE.endMin)
-          .map(x => x.dur);
-        const execPct = it.ghost_summary ? it.ghost_summary.execution_rate_pct : null;
-        const liveRel = it.data_source === 'dedicated_track_gtfs'
-          ? it.reliability
-          : (winDurs.length >= 2
-              ? computeLiveReliability(execPct, pct(winDurs, 50), pct(winDurs, 90), adjSched, it.reliability)
-              : it.reliability);
+        const winTrips = adjTrips.filter(tr => STATE.dows.has(tr.w) && (tr.h * 60 + tr.m) >= STATE.startMin && (tr.h * 60 + tr.m) <= STATE.endMin);
+        const winDurs = winTrips.map(x => x.dur);
+        const liveGhost = computeLiveItineraryGhost(it, STATE.startMin, STATE.endMin, STATE.dows);
+        const execPct = liveGhost ? liveGhost.execution_rate_pct : null;
+        const liveRel = it.data_source === 'gtfs_fallback'
+          ? { grade: 'N/A', score: null, breakdown: {} }
+          : (it.data_source === 'dedicated_track_gtfs'
+              ? it.reliability
+              : (winDurs.length >= 2
+                  ? computeLiveReliability(execPct, pct(winDurs, 50), pct(winDurs, 90), adjSched, it.reliability)
+                  : it.reliability));
+        const liveTrStats = it.transfers === 1 ? computeLiveTransferStats(it.transfer_stats, winTrips, it.legs[1]) : null;
 
         return {
           isAddr: true,
@@ -1639,7 +1883,7 @@
           dataSource: it.data_source,
           modes: it.modes,
           reliability: liveRel,
-          ghost: it.ghost_summary,
+          ghost: liveGhost,
           schedMin: adjSched,
           liveHeadwayMin: hwActive,
           totalWalkMin: it.total_walk_min,
@@ -1648,7 +1892,7 @@
           naturalWaitMin: naturalWait,
           timedExit,
           waitDetails: waitMeta,
-          transferStats: it.transfer_stats,
+          transferStats: liveTrStats,
           legs: it.legs,
           walkOrigin: it.walk_origin,
           walkTransfer: it.walk_transfer,
@@ -1657,8 +1901,11 @@
           raw: it,
         };
       });
-      // Re-rank dynamically by active window D2D mean (so changing window or Timed Exit updates Winner immediately!)
+      // Re-rank dynamically by active window & day-of-week D2D mean (real measured routes always beat gtfs_fallback!)
       mapped.sort((a, b) => {
+        const aFb = a.dataSource === 'gtfs_fallback' ? 1 : 0;
+        const bFb = b.dataSource === 'gtfs_fallback' ? 1 : 0;
+        if (aFb !== bFb) return aFb - bFb;
         const af = filterItemTrips(a).map(x => x.dur);
         const bf = filterItemTrips(b).map(x => x.dur);
         const am = af.length ? mean(af) : 9999;
@@ -1667,8 +1914,9 @@
       });
       return mapped;
     }
-    return (bundle.analyses || []).map(a => {
-      const liveSchedHw = computeLiveSchedHeadway(a.schedule_board_times, STATE.startMin, STATE.endMin);
+    const mappedStop = (bundle.analyses || []).map(a => {
+      const boardTimes = getActiveBoardTimes(a, STATE.dows);
+      const liveSchedHw = computeLiveSchedHeadway(boardTimes, STATE.startMin, STATE.endMin);
       const hwActive = liveSchedHw && liveSchedHw.avg_headway_min != null
         ? liveSchedHw.avg_headway_min
         : (a.headway_window ? a.headway_window.avg_headway_min : null);
@@ -1676,7 +1924,8 @@
       const winDurs = trips
         .filter(tr => STATE.dows.has(tr.w) && (tr.h * 60 + tr.m) >= STATE.startMin && (tr.h * 60 + tr.m) <= STATE.endMin)
         .map(x => x.dur);
-      const gb = a.ghost_buses.window.planned >= 5 ? a.ghost_buses.window : a.ghost_buses.overall;
+      const fallbackGb = a.ghost_buses.window.planned >= 5 ? a.ghost_buses.window : a.ghost_buses.overall;
+      const gb = computeLiveGhostFromRecords(a.ghost_buses && a.ghost_buses.records, STATE.startMin, STATE.endMin, STATE.dows) || fallbackGb;
       const liveRel = winDurs.length >= 2
         ? computeLiveReliability(gb ? gb.execution_rate_pct : null, pct(winDurs, 50), pct(winDurs, 90), a.line.scheduled_min, a.reliability)
         : a.reliability;
@@ -1703,6 +1952,7 @@
           segments: a.segments,
           route_map_stops: a.route_map_stops,
           schedule_board_times: a.schedule_board_times,
+          schedule_board_times_friday: a.schedule_board_times_friday || [],
         }],
         walkOrigin: null,
         walkTransfer: null,
@@ -1711,6 +1961,15 @@
         raw: a,
       };
     });
+    // Also re-rank Stop-mode lines dynamically by filtered effective mean!
+    mappedStop.sort((a, b) => {
+      const af = filterItemTrips(a).map(x => x.dur);
+      const bf = filterItemTrips(b).map(x => x.dur);
+      const am = af.length ? (mean(af) + (a.totalWalkMin || 0) + (a.initWaitMin || 0)) : 9999;
+      const bm = bf.length ? (mean(bf) + (b.totalWalkMin || 0) + (b.initWaitMin || 0)) : 9999;
+      return am - bm;
+    });
+    return mappedStop;
   }
 
   function filterItemTrips(item) {
@@ -1766,9 +2025,118 @@
     };
   }
 
+  function getEffectiveCarProfile(car, dows) {
+    if (!car || !car.hourly) return null;
+    const activeDays = ALL_DOWS.filter(d => dows.has(d));
+    const byDow = car.by_dow || {};
+    const matched = activeDays.filter(d => byDow[d] && byDow[d].hourly);
+    const missing = activeDays.filter(d => !(byDow[d] && byDow[d].hourly));
+
+    // Every active day has a dedicated cached/fetched profile
+    if (activeDays.length && missing.length === 0) {
+      if (matched.length === 1) {
+        const p = byDow[matched[0]];
+        return {
+          ...car,
+          ...p,
+          route_coords: car.route_coords,
+          isDaySpecific: true,
+          matchedDays: matched,
+          missingDays: [],
+        };
+      }
+      const avgHourly = {};
+      for (let h = 6; h <= 21; h++) {
+        const hk = String(h);
+        const entries = matched.map(d => byDow[d].hourly[hk]).filter(Boolean);
+        if (!entries.length) continue;
+        const hist = mean(entries.map(e => e.historic_min));
+        const free = mean(entries.map(e => e.no_traffic_min));
+        const pessList = entries.map(e => e.pessimistic_min).filter(v => v != null);
+        const pess = pessList.length === entries.length ? mean(pessList) : null;
+        avgHourly[hk] = {
+          historic_min: Math.round(hist * 10) / 10,
+          pessimistic_min: pess != null ? Math.round(pess * 10) / 10 : null,
+          no_traffic_min: Math.round(free * 10) / 10,
+          delay_min: Math.round(Math.max(0, hist - free) * 10) / 10,
+          dist_km: entries[0].dist_km,
+        };
+      }
+      return {
+        ...car,
+        hourly: avgHourly,
+        isDaySpecific: true,
+        matchedDays: matched,
+        missingDays: [],
+      };
+    }
+
+    // Direct match on car.day_type when a single day is selected
+    if (activeDays.length === 1 && car.day_type === activeDays[0]) {
+      return { ...car, isDaySpecific: true, matchedDays: activeDays, missingDays: [] };
+    }
+
+    return { ...car, isDaySpecific: false, matchedDays: matched, missingDays: missing };
+  }
+
+  async function loadMissingCarDows(missingDays) {
+    if (SNAP || STATE.carDowLoading) return;
+    const b = STATE.bundle;
+    const car = b && b.car_comparison;
+    if (!car || !missingDays.length) return;
+    const olat = car.origin_lat ?? (b.origin && b.origin.lat);
+    const olon = car.origin_lon ?? (b.origin && b.origin.lon);
+    const dlat = car.dest_lat ?? (b.dest && b.dest.lat);
+    const dlon = car.dest_lon ?? (b.dest && b.dest.lon);
+    if (olat == null || olon == null || dlat == null || dlon == null) return;
+
+    STATE.carDowLoading = true;
+    const btn = $('btnLoadCarDow');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = T().carLoadingDow;
+    }
+    try {
+      const results = await Promise.all(
+        missingDays.map(async day => {
+          const q = new URLSearchParams({
+            olat: String(olat),
+            olon: String(olon),
+            dlat: String(dlat),
+            dlon: String(dlon),
+            day_type: day,
+          });
+          if (STATE.activeJobId) q.set('job_id', STATE.activeJobId);
+          const prof = await apiJson(`/api/car/profile?${q}`);
+          return [day, prof];
+        })
+      );
+      if (!car.by_dow) car.by_dow = {};
+      for (const [day, prof] of results) {
+        if (prof && prof.hourly) {
+          car.by_dow[day] = {
+            provider: prof.provider,
+            has_range: !!prof.has_range,
+            day_type: day,
+            distance_km: prof.distance_km,
+            no_traffic_min: prof.no_traffic_min,
+            peak_min: prof.peak_min,
+            hourly: prof.hourly,
+          };
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load day-specific car profile:', e);
+    } finally {
+      STATE.carDowLoading = false;
+      if (STATE.bundle) renderResults();
+    }
+  }
+
   function renderCarCompare(active, filtered) {
     const bar = $('carCompareBar');
-    const car = STATE.bundle && STATE.bundle.car_comparison;
+    const rawCar = STATE.bundle && STATE.bundle.car_comparison;
+    const car = getEffectiveCarProfile(rawCar, STATE.dows);
     const cw = getCarWindowStats(car, STATE.startMin, STATE.endMin);
     if (!cw) {
       bar.classList.add('hidden');
@@ -1807,6 +2175,26 @@
     const srcTag = cw.provider === 'google_routes'
       ? t.carSourceGoogle
       : (cw.fallbackReason ? t.carSourceFallback : t.carSourceTag);
+    const activeDays = ALL_DOWS.filter(d => STATE.dows.has(d));
+    const availDays = getBundleAvailableDows(STATE.bundle);
+    const isSubset = activeDays.length < availDays.length || activeDays.includes('Fri') || activeDays.length === 1;
+    let dowTagHtml = '';
+    let loadDowBtnHtml = '';
+    if (car.isDaySpecific) {
+      const lbl = car.matchedDays.length === 1
+        ? t.dowFull[car.matchedDays[0]]
+        : car.matchedDays.map(d => t.dowShort[d]).join(', ');
+      dowTagHtml = `<span class="car-dow-tag">${t.carDowExact(lbl)}</span>`;
+    } else if (isSubset) {
+      dowTagHtml = `<span class="car-dow-tag baseline">${t.carDowBaseline}</span>`;
+      const missing = car.missingDays || [];
+      if (!SNAP && missing.length >= 1 && missing.length <= 3) {
+        const btnLbl = missing.length === 1
+          ? t.carLoadDowOne(t.dowFull[missing[0]])
+          : t.carLoadDowMulti;
+        loadDowBtnHtml = `<button class="pill car-load-dow-btn" id="btnLoadCarDow"${STATE.carDowLoading ? ' disabled' : ''}>${STATE.carDowLoading ? t.carLoadingDow : btnLbl}</button>`;
+      }
+    }
     const timeDisplay = cw.pessTotalMin != null && cw.pessTotalMin > cw.totalMin + 0.5
       ? `<span class="ltr">${Math.round(cw.totalMin)}–${Math.round(cw.pessTotalMin)}</span> <span style="font-size:13px;font-weight:700">${t.minUnit}</span>`
       : `<span class="ltr">${cw.totalMin.toFixed(1)}</span> <span style="font-size:13px;font-weight:700">${t.minUnit}</span>`;
@@ -1819,9 +2207,11 @@
       <div class="car-left">
         <div class="car-icon-box" aria-hidden="true">🚗</div>
         <div>
-          <div style="font-size:14.5px;font-weight:800">
-            ${t.carTitle}
+          <div style="font-size:14.5px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px">
+            <span>${t.carTitle}</span>
             <span class="car-src-tag" title="${cw.fallbackReason || ''}">${srcTag}</span>
+            ${dowTagHtml}
+            ${loadDowBtnHtml}
           </div>
           <div class="car-meta-sub">
             <span class="ltr">${winStr}</span> • ${t.carDist(cw.distKm)} • ${t.carFreeFlow(cw.freeFlowMin.toFixed(1), cw.delayMin.toFixed(1))}${subExtra}
@@ -1848,11 +2238,16 @@
         renderResults();
       });
     });
+    const loadBtn = $('btnLoadCarDow');
+    if (loadBtn) {
+      loadBtn.addEventListener('click', () => loadMissingCarDows(car.missingDays || []));
+    }
   }
 
   function renderResults() {
     const b = STATE.bundle;
     const t = T();
+    syncDowPills();
     const items = normalizeItems(b);
     if (!items.length) {
       $('resultsArea').classList.remove('hidden');
@@ -1860,11 +2255,17 @@
       $('leaderGrid').innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">${t.noItins}</div>`;
       $('kpiGrid').innerHTML = '';
       $('journeyStrip').classList.add('hidden');
+      if ($('fallbackBanner')) $('fallbackBanner').classList.add('hidden');
       if (SNAP) renderSnapshotSummary();
       return;
     }
 
-    if (STATE.activeIdx >= items.length) STATE.activeIdx = 0;
+    if (STATE.activeId != null) {
+      const idxById = items.findIndex(x => String(x.id) === String(STATE.activeId));
+      STATE.activeIdx = idxById >= 0 ? idxById : 0;
+    } else if (STATE.activeIdx >= items.length) {
+      STATE.activeIdx = 0;
+    }
     const active = items[STATE.activeIdx];
     const filtered = filterItemTrips(active);
 
@@ -1874,11 +2275,34 @@
     const holNote = b.skipped_holidays && b.skipped_holidays.length ? ` • ${t.skippedHol(b.skipped_holidays.length)}` : '';
     const distNote = b.straight_km ? ` • ${b.straight_km} km` : '';
     const winTag = `<span class="ltr" style="font-weight:700;color:var(--accent)">${fmtMin(STATE.startMin)}–${fmtMin(STATE.endMin)}</span>`;
-    $('resultMetaSummary').innerHTML = `${winTag} • ${b.dates.length}d (<span class="ltr">${b.dates[0]} → ${b.dates[b.dates.length - 1]}</span>)${distNote}${holNote}`;
+    const availDows = getBundleAvailableDows(b);
+    const activeDowsList = availDows.filter(d => STATE.dows.has(d));
+    const isDowFiltered = activeDowsList.length < availDows.length;
+    const totDates = (b.dates || []).length;
+    const matchedDates = getFilteredDatesCount(b, STATE.dows);
+    const daysSummaryHtml = isDowFiltered
+      ? `<span class="dow-active-badge">${t.dowFilteredSummary(matchedDates, totDates, activeDowsList.map(d => t.dowShort[d]).join(', '))}</span>`
+      : `${totDates}d`;
+    const dateSpan = totDates ? ` (<span class="ltr">${b.dates[0]} → ${b.dates[totDates - 1]}</span>)` : '';
+    $('resultMetaSummary').innerHTML = `${winTag} • ${daysSummaryHtml}${dateSpan}${distNote}${holNote}`;
+    if ($('liveDowBar')) $('liveDowBar').classList.toggle('filtered', isDowFiltered);
 
     renderCarCompare(active, filtered);
     renderLeaderboard(items);
     renderJourneyStrip(active, filtered);
+    const fbBanner = $('fallbackBanner');
+    if (fbBanner) {
+      if (active.dataSource === 'gtfs_fallback') {
+        fbBanner.innerHTML = t.fallbackWarnFull;
+        fbBanner.classList.remove('hidden');
+      } else if (active.dataSource === 'partial_gtfs_fallback') {
+        fbBanner.innerHTML = t.fallbackWarnPartial;
+        fbBanner.classList.remove('hidden');
+      } else {
+        fbBanner.classList.add('hidden');
+        fbBanner.innerHTML = '';
+      }
+    }
     renderKPIs(active, filtered);
     renderOptimizer(active);
     renderHourlyChart(items);
@@ -1895,6 +2319,8 @@
     const t = T();
     if (ds === 'dedicated_track_gtfs') return `<span class="src-badge src-rail">${t.srcRail}</span>`;
     if (ds === 'hybrid_gps_rail') return `<span class="src-badge src-hybrid">${t.srcHybrid}</span>`;
+    if (ds === 'gtfs_fallback') return `<span class="src-badge src-fallback">${t.srcFallback}</span>`;
+    if (ds === 'partial_gtfs_fallback') return `<span class="src-badge src-hybrid">${t.srcPartialFallback}</span>`;
     return `<span class="src-badge src-gps">${t.srcGps}</span>`;
   }
 
@@ -1922,7 +2348,7 @@
 
       return `
         <div class="leader-card ${idx === STATE.activeIdx ? 'active' : ''}" data-idx="${idx}">
-          ${idx === 0 && items.length > 1 ? `<span class="winner-tag">${t.winnerTag}</span>` : ''}
+          ${idx === 0 && items.length > 1 && it.dataSource !== 'gtfs_fallback' ? `<span class="winner-tag">${t.winnerTag}</span>` : ''}
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
             <div>
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px">${legBadges}</div>
@@ -1947,7 +2373,8 @@
 
     grid.querySelectorAll('.leader-card').forEach(card => {
       card.addEventListener('click', () => {
-        STATE.activeIdx = parseInt(card.dataset.idx);
+        STATE.activeIdx = parseInt(card.dataset.idx, 10);
+        STATE.activeId = items[STATE.activeIdx] ? items[STATE.activeIdx].id : null;
         renderResults();
       });
     });
@@ -2041,7 +2468,7 @@
           <div class="kpi-val" style="color:${(gb && gb.ghost_rate_pct > 8) ? 'var(--red)' : 'var(--green)'}">
             ${gb && gb.ghost_rate_pct !== null ? `<span class="ltr">${gb.ghost_rate_pct}%</span>` : '—'}
           </div>
-          <div class="kpi-sub">${gb && gb.planned ? t.kpiGhostSub(gb.executed, gb.planned, gb.avg_terminus_delay_min) : t.srcRail}</div>
+          <div class="kpi-sub">${gb && gb.planned ? t.kpiGhostSub(gb.executed, gb.planned, gb.avg_terminus_delay_min) : (it.dataSource === 'gtfs_fallback' ? t.srcFallback : t.srcRail)}</div>
         </div>`;
 
     $('kpiGrid').innerHTML = `
@@ -2083,7 +2510,7 @@
     const t = T(), card = $('optimizerCard');
     const dayTrips = it.trips.filter(tr => STATE.dows.has(tr.w));
     const targetTrips = dayTrips.filter(tr => { const tm = tr.h * 60 + tr.m; return tm >= STATE.startMin && tm <= STATE.endMin; });
-    if (targetTrips.length < 3 || (STATE.startMin === 0 && STATE.endMin >= 23 * 60) || it.dataSource === 'dedicated_track_gtfs') {
+    if (targetTrips.length < 3 || (STATE.startMin === 0 && STATE.endMin >= 23 * 60) || it.dataSource === 'dedicated_track_gtfs' || it.dataSource === 'gtfs_fallback') {
       card.classList.add('hidden'); return;
     }
     const targetMean = mean(targetTrips.map(x => x.dur));
@@ -2128,7 +2555,7 @@
       }),
     }));
 
-    const car = STATE.bundle && STATE.bundle.car_comparison;
+    const car = getEffectiveCarProfile(STATE.bundle && STATE.bundle.car_comparison, STATE.dows);
     const park = STATE.carParkingMin || 0;
     const carProv = car ? (car.provider || 'tomtom') : 'tomtom';
     const carPts = car && car.hourly
@@ -2263,6 +2690,9 @@
     if (it.dataSource === 'dedicated_track_gtfs') {
       $('segChart').innerHTML = `<div style="padding:22px;color:var(--purple);text-align:center;font-weight:700">${t.srcRail} (${it.legs[0].scheduled_min} ${t.minUnit})</div>`;
       $('segInsight').innerHTML = t.segInsightRail;
+    } else if (it.dataSource === 'gtfs_fallback') {
+      $('segChart').innerHTML = `<div style="padding:22px;color:var(--amber);text-align:center;font-weight:700">${t.srcFallback} (${it.legs[0].scheduled_min} ${t.minUnit})</div>`;
+      $('segInsight').innerHTML = t.segInsightFallback;
     } else if (!k || !selSeg.length) {
       $('segChart').innerHTML = `<div style="padding:24px;color:var(--muted);text-align:center">${t.noData}</div>`;
       $('segInsight').textContent = '';
@@ -2335,8 +2765,8 @@
     STATE.mapLayer.clearLayers();
     const allPts = [];
 
-    // 0. Optional Car Driving Route overlay (TomTom)
-    const car = STATE.bundle && STATE.bundle.car_comparison;
+    // 0. Optional Car Driving Route overlay
+    const car = getEffectiveCarProfile(STATE.bundle && STATE.bundle.car_comparison, STATE.dows);
     const carBtn = $('btnToggleCarMap');
     if (carBtn) {
       if (car && car.route_coords && car.route_coords.length >= 2) {
@@ -2541,14 +2971,14 @@
 
   function renderDowChart(it) {
     const t = T();
-    const days = $('chkFriday').checked ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
+    const days = getBundleAvailableDows(STATE.bundle);
     const rows = days.map(w => {
       const vals = it.trips.filter(tr => tr.w === w && (tr.h * 60 + tr.m) >= STATE.startMin && (tr.h * 60 + tr.m) <= STATE.endMin).map(x => x.dur);
       return { w, lbl: t.dowShort[w], full: t.dowFull[w], n: vals.length, mean: vals.length ? mean(vals) : 0, med: vals.length ? pct(vals, 50) : 0, p90: vals.length ? pct(vals, 90) : 0 };
     });
     const yMax = Math.max(30, ...rows.map(r => Math.ceil((r.p90 + 4) / 5) * 5));
     const W = 560, H = 240, pad = { l: 42, r: 16, t: 22, b: 38 };
-    const bw = (W - pad.l - pad.r) / days.length;
+    const bw = (W - pad.l - pad.r) / Math.max(1, days.length);
     const yPos = v => pad.t + ((yMax - v) / yMax) * (H - pad.t - pad.b);
 
     let svg = `<svg viewBox="0 0 ${W} ${H}">`;
@@ -2563,23 +2993,26 @@
       const act = STATE.dows.has(r.w);
       const yM = yPos(r.mean), yB = yPos(0), yP = yPos(Math.min(yMax, r.p90)), yMed = yPos(r.med);
       const info = encodeURIComponent(JSON.stringify(r));
-      svg += `<rect x="${x}" y="${yM}" width="${w}" height="${Math.max(0, yB - yM)}" rx="6" fill="var(--purple)" opacity="${act ? 0.85 : 0.22}" class="d-bar" data-tip="${info}" style="cursor:pointer" />`;
+      svg += `<g class="d-bar-group" data-dow="${r.w}" data-tip="${info}" style="cursor:pointer">`;
+      svg += `<rect x="${x}" y="${pad.t}" width="${w}" height="${H - pad.t - pad.b}" fill="transparent" />`;
+      svg += `<rect x="${x}" y="${yM}" width="${w}" height="${Math.max(0, yB - yM)}" rx="6" fill="var(--purple)" opacity="${act ? 0.85 : 0.22}" />`;
       if (r.n > 0) {
         svg += `<line x1="${cx}" y1="${yM}" x2="${cx}" y2="${yP}" stroke="var(--text)" stroke-width="1.5" opacity="${act ? 0.8 : 0.25}" />`;
         svg += `<line x1="${cx - 6}" y1="${yP}" x2="${cx + 6}" y2="${yP}" stroke="var(--text)" stroke-width="1.5" opacity="${act ? 0.8 : 0.25}" />`;
         svg += `<circle cx="${cx}" cy="${yMed}" r="3.8" fill="#fff" stroke="var(--surface)" stroke-width="1.5" />`;
-        svg += `<text x="${cx}" y="${yM - 5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">${r.mean.toFixed(1)}</text>`;
+        svg += `<text x="${cx}" y="${yM - 5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)" opacity="${act ? 1 : 0.45}">${r.mean.toFixed(1)}</text>`;
       }
-      svg += `<text x="${cx}" y="${H - 18}" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text)">${r.lbl}</text>`;
+      svg += `<text x="${cx}" y="${H - 18}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${act ? 'var(--accent)' : 'var(--muted)'}">${r.lbl}</text>`;
       svg += `<text x="${cx}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="var(--muted)">n=${r.n}</text>`;
+      svg += `</g>`;
     });
     svg += `</svg>`;
     const el = $('dowChart');
     el.innerHTML = svg;
-    el.querySelectorAll('.d-bar').forEach(node => {
+    el.querySelectorAll('.d-bar-group').forEach(node => {
       node.addEventListener('mousemove', e => {
         const d = JSON.parse(decodeURIComponent(node.dataset.tip));
-        showTip(e, `<strong>${d.full}</strong><br/>${t.meanLbl}: <b>${d.mean.toFixed(1)} ${t.minUnit}</b><br/>${t.medLbl}: ${d.med.toFixed(1)} ${t.minUnit}<br/>${t.p90Lbl}: <b>${d.p90.toFixed(1)} ${t.minUnit}</b><br/>${t.tripsLbl}: ${d.n}`);
+        showTip(e, `<strong>${d.full}</strong><br/>${t.meanLbl}: <b>${d.mean.toFixed(1)} ${t.minUnit}</b><br/>${t.medLbl}: ${d.med.toFixed(1)} ${t.minUnit}<br/>${t.p90Lbl}: <b>${d.p90.toFixed(1)} ${t.minUnit}</b><br/>${t.tripsLbl}: ${d.n}<br/><span style="color:#94a3b8">${t.dowTipHint}</span>`);
       });
       node.addEventListener('mouseleave', hideTip);
     });
@@ -2588,7 +3021,9 @@
   function renderSchedule(it) {
     const t = T();
     const leg0 = it.legs[0];
-    const times = leg0.schedule_board_times || [];
+    const isFriOnly = isFridayOnlyFilter(STATE.dows) && Array.isArray(leg0.schedule_board_times_friday) && leg0.schedule_board_times_friday.length > 0;
+    const times = getActiveBoardTimes(leg0, STATE.dows);
+    $('schedAllLbl').textContent = isFriOnly ? t.schedAllLblFri : t.schedAllLbl;
     const slotMins = times.map(hhmm => ({
       hhmm,
       min: parseInt(hhmm.slice(0, 2)) * 60 + parseInt(hhmm.slice(3, 5)),
@@ -2952,7 +3387,7 @@
           <span class="card-note" id="modalLegVeh_${i}"></span>
         </div>
         <div class="card-note" id="modalLegStopsBody_${i}" style="padding:10px 0">
-          ${leg.data_source === 'dedicated_track_gtfs' ? t.mStopsRailNote : (typeof rideIds[i] === 'number' ? t.mStopsLoading : t.mStopsUnavailable)}
+          ${leg.data_source === 'dedicated_track_gtfs' ? t.mStopsRailNote : (leg.data_source === 'gtfs_fallback' ? t.mStopsFallbackNote : (typeof rideIds[i] === 'number' ? t.mStopsLoading : t.mStopsUnavailable))}
         </div>
       </div>
     `).join('');
@@ -3119,14 +3554,21 @@
       cells.push(item(t.optLines, lines.length ? lines.join(', ') : '—', b.available_lines_count != null ? t.optLinesSub(b.available_lines_count) : ''));
     }
     cells.push(item(t.optLookback, t.optLookbackVal(dates.length), dates.length ? `<span class="ltr">${dates[0]} → ${dates[dates.length - 1]}</span>` : ''));
-    cells.push(item(t.optFriday, yn(p.include_friday ?? (b.analyses || b.itineraries || []).some(x => (x.trips || []).some(tr => tr.w === 'Fri')))));
+    const availSnapDows = getBundleAvailableDows(b);
+    const activeSnapDows = availSnapDows.filter(d => STATE.dows.has(d));
+    const fmtDowList = list => list.map(d => t.dowShort[d] || d).join(', ');
+    cells.push(item(
+      t.optDaysOfWeek,
+      fmtDowList(availSnapDows),
+      activeSnapDows.length < availSnapDows.length ? `${t.optActiveDays}: ${fmtDowList(activeSnapDows)}` : ''
+    ));
     const hol = b.skipped_holidays || [];
     const holList = hol.map(h => `<span class="ltr">${h.date}</span> ${escHtml(STATE.lang === 'en' ? h.en : h.he)}`).join(' • ');
     cells.push(item(t.optHolidays, yn(p.exclude_holidays ?? true), hol.length ? `${t.optHolidaysSkipped(hol.length)}: ${holList}` : ''));
     const sMin = b.start_min ?? p.start_min, eMin = b.end_min ?? p.end_min;
     if (sMin != null && eMin != null) cells.push(item(t.optServerWindow, `<span class="ltr">${fmtMin(sMin)}–${fmtMin(eMin)}</span>`, t.optServerWindowSub));
     cells.push(item(t.optCount, String(((isAddr ? b.itineraries : b.analyses) || []).length)));
-    const car = b.car_comparison;
+    const car = getEffectiveCarProfile(b.car_comparison, STATE.dows);
     const items = normalizeItems(b);
     const activeOpt = items[STATE.activeIdx] || items[0] || null;
     const activeDurs = activeOpt ? filterItemTrips(activeOpt).map(x => x.dur) : [];
@@ -3160,7 +3602,13 @@
     const rows = items.map((it, idx) => {
       const durs = filterItemTrips(it).map(x => x.dur);
       const f = v => (durs.length ? `<span class="ltr">${v.toFixed(1)}</span>` : '—');
-      const srcTxt = it.dataSource === 'dedicated_track_gtfs' ? t.srcRail : (it.dataSource === 'hybrid_gps_rail' ? t.srcHybrid : t.srcGps);
+      const srcTxt = it.dataSource === 'dedicated_track_gtfs'
+        ? t.srcRail
+        : (it.dataSource === 'hybrid_gps_rail'
+            ? t.srcHybrid
+            : (it.dataSource === 'gtfs_fallback'
+                ? t.srcFallback
+                : (it.dataSource === 'partial_gtfs_fallback' ? t.srcPartialFallback : t.srcGps)));
       return `<tr data-opt-idx="${idx}" class="${idx === STATE.activeIdx ? 'active-opt' : ''}">
         <td>${it.legs.map(l => modeIcon(l.mode)).join('')} ${escHtml(it.label)}</td>
         <td><strong>${escHtml(it.reliability && it.reliability.grade || '—')}</strong></td>
@@ -3206,16 +3654,94 @@
     box.querySelectorAll('tr[data-opt-idx]').forEach(tr => {
       tr.addEventListener('click', () => {
         STATE.activeIdx = parseInt(tr.dataset.optIdx, 10) || 0;
+        STATE.activeId = items[STATE.activeIdx] ? items[STATE.activeIdx].id : null;
         renderResults();
       });
     });
   }
 
+  function syncFetchDowPills() {
+    const isExactWork = STATE.fetchDows.size === WORK_DOWS.length && WORK_DOWS.every(d => STATE.fetchDows.has(d));
+    document.querySelectorAll('#fetchDowPills .pill').forEach(btn => {
+      const fd = btn.dataset.fdow;
+      if (fd === 'WORK') btn.classList.toggle('active', isExactWork);
+      else btn.classList.toggle('active', STATE.fetchDows.has(fd));
+    });
+    const hint = $('fetchDowHint');
+    if (hint) {
+      if (STATE.bundle && !SNAP) {
+        const avail = new Set(getBundleAvailableDows(STATE.bundle));
+        const hasUnfetched = [...STATE.fetchDows].some(d => !avail.has(d));
+        hint.textContent = hasUnfetched ? T().fetchDowAddedHint : '';
+        hint.classList.toggle('hidden', !hasUnfetched);
+      } else {
+        hint.classList.add('hidden');
+      }
+    }
+  }
+
   function syncDowPills() {
+    const t = T();
+    const avail = STATE.bundle ? getBundleAvailableDows(STATE.bundle) : [...WORK_DOWS];
+    const availSet = new Set(avail);
+    const activeAvail = avail.filter(d => STATE.dows.has(d));
+    if (STATE.bundle && !activeAvail.length) {
+      STATE.dows = new Set(avail);
+    }
+    const allSelected = avail.every(d => STATE.dows.has(d));
     document.querySelectorAll('#dowPills .pill').forEach(btn => {
       const bd = btn.dataset.dow;
-      btn.classList.toggle('active', bd === 'ALL' ? STATE.dows.size >= 5 : STATE.dows.has(bd));
+      if (bd === 'ALL') {
+        btn.classList.toggle('active', allSelected);
+        btn.classList.remove('unfetched', 'hidden');
+        btn.disabled = false;
+        btn.title = '';
+        return;
+      }
+      const isAvail = availSet.has(bd);
+      const isClassicWorkOnly = avail.length === WORK_DOWS.length && WORK_DOWS.every(d => availSet.has(d));
+      if (bd === 'Fri' && !isAvail && isClassicWorkOnly) {
+        btn.classList.add('hidden');
+        btn.classList.remove('active', 'unfetched');
+        btn.disabled = true;
+        return;
+      }
+      btn.classList.remove('hidden');
+      btn.disabled = !isAvail;
+      btn.classList.toggle('unfetched', !isAvail);
+      btn.classList.toggle('active', isAvail && STATE.dows.has(bd));
+      btn.title = isAvail ? `${t.dowFull[bd]} — ${t.dowTipHint}` : t.dowUnfetchedTip;
     });
+  }
+
+  function toggleResultDow(day) {
+    const avail = getBundleAvailableDows(STATE.bundle);
+    if (!avail.includes(day)) return;
+    const activeAvail = avail.filter(d => STATE.dows.has(d));
+    if (STATE.dows.has(day)) {
+      if (activeAvail.length <= 1) {
+        STATE.dows = new Set(avail);
+      } else {
+        STATE.dows = new Set(activeAvail.filter(d => d !== day));
+      }
+    } else {
+      STATE.dows = new Set([...activeAvail, day]);
+    }
+    syncDowPills();
+    if (STATE.bundle) renderResults();
+  }
+
+  function soloResultDow(day) {
+    const avail = getBundleAvailableDows(STATE.bundle);
+    if (!avail.includes(day)) return;
+    const activeAvail = avail.filter(d => STATE.dows.has(d));
+    if (activeAvail.length === 1 && activeAvail[0] === day) {
+      STATE.dows = new Set(avail);
+    } else {
+      STATE.dows = new Set([day]);
+    }
+    syncDowPills();
+    if (STATE.bundle) renderResults();
   }
 
   function initSnapshot() {
@@ -3234,19 +3760,22 @@
     const sMin = v.start_min ?? b.start_min ?? p.start_min;
     const eMin = v.end_min ?? b.end_min ?? p.end_min;
     if (typeof sMin === 'number' && typeof eMin === 'number' && sMin < eMin) { STATE.startMin = sMin; STATE.endMin = eMin; }
-    if (Array.isArray(v.dows) && v.dows.length) STATE.dows = new Set(v.dows);
+    const avail = getBundleAvailableDows(b);
+    if (Array.isArray(v.dows) && v.dows.length) {
+      const validV = v.dows.filter(d => avail.includes(d));
+      STATE.dows = new Set(validV.length ? validV : avail);
+    } else {
+      STATE.dows = new Set(avail);
+    }
+    STATE.fetchDows = new Set(avail);
     STATE.carParkingMin = Number(v.car_parking_min) || 0;
     STATE.showCarOnMap = !!v.show_car_on_map;
     if (v.sort_key) STATE.sortKey = v.sort_key;
     STATE.sortAsc = !!v.sort_asc;
 
-    const allTrips = (b.analyses || b.itineraries || []).flatMap(x => x.trips || []);
-    const incFri = !!p.include_friday || allTrips.some(tr => tr.w === 'Fri');
     $('chkTimedExit').checked = !!v.timed_exit;
-    $('chkFriday').checked = incFri;
     $('chkHolidays').checked = p.exclude_holidays !== false;
     $('chkTransfers').checked = (b.allow_transfers ?? p.allow_transfers) !== false;
-    $('dowFri').classList.toggle('hidden', !incFri);
     STATE.maxWalkM = Math.max(200, Math.min(2000, b.max_walk_m || p.max_walk_m || 1000));
     STATE.radiusM = b.radius_m ?? p.radius_m ?? 0;
     STATE.numDays = (b.dates || []).length || STATE.numDays;
@@ -3262,9 +3791,11 @@
     syncTimeSelects();
     syncPresetHighlight(`${fmtMin(STATE.startMin)}-${fmtMin(STATE.endMin)}`);
     syncWalkSliderUI();
+    syncFetchDowPills();
     syncDowPills();
 
     if (v.active_id) {
+      STATE.activeId = String(v.active_id);
       const idx = normalizeItems(b).findIndex(it => String(it.id) === String(v.active_id));
       STATE.activeIdx = idx >= 0 ? idx : 0;
     }
@@ -3284,7 +3815,7 @@
       lang: STATE.lang,
       start_min: String(STATE.startMin),
       end_min: String(STATE.endMin),
-      dows: [...STATE.dows].join(','),
+      dows: ALL_DOWS.filter(d => STATE.dows.has(d)).join(','),
       active_id: activeId,
       timed_exit: String(!!$('chkTimedExit').checked),
       car_parking_min: String(STATE.carParkingMin || 0),
@@ -3379,9 +3910,51 @@
       savePrefs();
       if (STATE.bundle) renderResults();
     });
-    ['chkTransfers', 'chkHolidays', 'chkFriday'].forEach(id => {
-      $(id).addEventListener('change', savePrefs);
+    ['chkTransfers', 'chkHolidays'].forEach(id => {
+      if ($(id)) $(id).addEventListener('change', savePrefs);
     });
+
+    if ($('fetchDowPills')) {
+      $('fetchDowPills').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-fdow]');
+        if (!btn) return;
+        const fd = btn.dataset.fdow;
+        if (fd === 'WORK') {
+          STATE.fetchDows = new Set(WORK_DOWS);
+        } else if (e.shiftKey || e.altKey) {
+          STATE.fetchDows = new Set([fd]);
+        } else if (STATE.fetchDows.has(fd)) {
+          if (STATE.fetchDows.size > 1) STATE.fetchDows.delete(fd);
+          else STATE.fetchDows = new Set(WORK_DOWS);
+        } else {
+          STATE.fetchDows.add(fd);
+        }
+        syncFetchDowPills();
+        savePrefs();
+        if (STATE.bundle) {
+          const avail = getBundleAvailableDows(STATE.bundle);
+          const inter = avail.filter(d => STATE.fetchDows.has(d));
+          if (inter.length) {
+            STATE.dows = new Set(inter);
+            renderResults();
+          }
+        }
+      });
+      $('fetchDowPills').addEventListener('dblclick', e => {
+        const btn = e.target.closest('button[data-fdow]');
+        if (!btn || btn.dataset.fdow === 'WORK') return;
+        STATE.fetchDows = new Set([btn.dataset.fdow]);
+        syncFetchDowPills();
+        savePrefs();
+        if (STATE.bundle) {
+          const avail = getBundleAvailableDows(STATE.bundle);
+          if (avail.includes(btn.dataset.fdow)) {
+            STATE.dows = new Set([btn.dataset.fdow]);
+            renderResults();
+          }
+        }
+      });
+    }
 
     $('radiusPills').addEventListener('click', e => {
       const btn = e.target.closest('button[data-radius]');
@@ -3434,20 +4007,49 @@
       if (STATE.bundle) renderResults();
     });
 
+    let lastDowClick = { day: null, ts: 0, wasSolo: false };
+    const handleResultDowClick = (d, e) => {
+      if (e.detail >= 2) return;
+      const avail = getBundleAvailableDows(STATE.bundle);
+      const activeAvail = avail.filter(x => STATE.dows.has(x));
+      lastDowClick = { day: d, ts: Date.now(), wasSolo: activeAvail.length === 1 && activeAvail[0] === d };
+      if (e.shiftKey || e.altKey) soloResultDow(d);
+      else toggleResultDow(d);
+    };
+    const handleResultDowDblClick = d => {
+      if (lastDowClick.day === d && (Date.now() - lastDowClick.ts) < 500 && lastDowClick.wasSolo) {
+        // First click already restored ALL from solo; keep ALL instead of re-soloing
+        return;
+      }
+      soloResultDow(d);
+    };
+
     $('dowPills').addEventListener('click', e => {
       const btn = e.target.closest('button[data-dow]');
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
       const d = btn.dataset.dow;
-      if (d === 'ALL') STATE.dows = new Set(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
-      else {
-        if (STATE.dows.has(d) && STATE.dows.size > 1) STATE.dows.delete(d);
-        else STATE.dows.add(d);
+      if (d === 'ALL') {
+        STATE.dows = new Set(getBundleAvailableDows(STATE.bundle));
+        syncDowPills();
+        if (STATE.bundle) renderResults();
+      } else {
+        handleResultDowClick(d, e);
       }
-      document.querySelectorAll('#dowPills .pill').forEach(b => {
-        const bd = b.dataset.dow;
-        b.classList.toggle('active', bd === 'ALL' ? STATE.dows.size >= 5 : STATE.dows.has(bd));
-      });
-      if (STATE.bundle) renderResults();
+    });
+    $('dowPills').addEventListener('dblclick', e => {
+      const btn = e.target.closest('button[data-dow]');
+      if (!btn || btn.disabled || btn.dataset.dow === 'ALL') return;
+      handleResultDowDblClick(btn.dataset.dow);
+    });
+    $('dowChart').addEventListener('click', e => {
+      const grp = e.target.closest('.d-bar-group');
+      if (!grp || !grp.dataset.dow) return;
+      handleResultDowClick(grp.dataset.dow, e);
+    });
+    $('dowChart').addEventListener('dblclick', e => {
+      const grp = e.target.closest('.d-bar-group');
+      if (!grp || !grp.dataset.dow) return;
+      handleResultDowDblClick(grp.dataset.dow);
     });
 
     document.querySelectorAll('th[data-sort]').forEach(th => {
@@ -3471,17 +4073,20 @@
         : `${stopLabel(STATE.originStop)} ${dirArrow()} ${stopLabel(STATE.destStop)}`;
       const name = window.prompt(T().savePrompt, defName);
       if (!name) return;
+      const prefDays = ALL_DOWS.filter(d => STATE.fetchDows.has(d)).join(',');
       const body = isAddr
         ? {
             name, mode: 'address',
             origin_label: STATE.originPlace.label, origin_lat: STATE.originPlace.lat, origin_lon: STATE.originPlace.lon,
             dest_label: STATE.destPlace.label, dest_lat: STATE.destPlace.lat, dest_lon: STATE.destPlace.lon,
             radius_m: STATE.maxWalkM, preferred_start: fmtMin(STATE.startMin), preferred_end: fmtMin(STATE.endMin),
+            preferred_days: prefDays,
           }
         : {
             name, mode: 'stop',
             origin_stop_code: STATE.originStop.stop_code, dest_stop_code: STATE.destStop.stop_code,
             radius_m: STATE.radiusM, preferred_start: fmtMin(STATE.startMin), preferred_end: fmtMin(STATE.endMin),
+            preferred_days: prefDays,
           };
       await apiJson('/api/commutes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       loadBookmarks();
@@ -3534,6 +4139,35 @@
       savePrefs();
       if (STATE.bundle) renderResults();
     });
+
+    const syncSharedPrefs = () => {
+      if (SNAP) return;
+      const cLang = getSharedCookie('nanoclaw_lang');
+      const cTheme = getSharedCookie('nanoclaw_theme');
+      let changed = false;
+      if ((cLang === 'he' || cLang === 'en') && cLang !== STATE.lang) {
+        STATE.lang = cLang;
+        changed = true;
+      }
+      const curTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+      if ((cTheme === 'light' || cTheme === 'dark') && cTheme !== curTheme) {
+        document.documentElement.setAttribute('data-theme', cTheme);
+        try { localStorage.setItem(LS_THEME, cTheme); } catch {}
+        changed = true;
+      }
+      if (changed) {
+        if (STATE.mode === 'stop') {
+          if (STATE.originStop) setStopUI('origin', STATE.originStop);
+          if (STATE.destStop) setStopUI('dest', STATE.destStop);
+        }
+        applyStaticStrings();
+        loadHealth();
+      }
+    };
+    window.addEventListener('focus', syncSharedPrefs);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) syncSharedPrefs();
+    });
   }
 
   async function init() {
@@ -3554,6 +4188,7 @@
     syncTimeSelects();
     syncPresetHighlight(`${fmtMin(STATE.startMin)}-${fmtMin(STATE.endMin)}`);
     syncWalkSliderUI();
+    syncFetchDowPills();
     document.querySelectorAll('#daysPills .pill').forEach(b => b.classList.toggle('active', parseInt(b.dataset.days, 10) === STATE.numDays));
     document.querySelectorAll('#radiusPills .pill').forEach(b => b.classList.toggle('active', parseInt(b.dataset.radius, 10) === STATE.radiusM));
 

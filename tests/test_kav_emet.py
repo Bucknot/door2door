@@ -545,3 +545,130 @@ def test_export_endpoint_returns_full_report_with_view_state():
         assert client.get(f"/api/jobs/{job.id}/export", params={"sort_key": "bad"}).status_code == 422
     finally:
         job_manager._jobs.pop(job.id, None)
+
+
+def test_calendar_specific_days_of_week_filtering():
+    from kav_emet.calendar_il import PY_TO_DOW, normalize_days_of_week
+
+    assert normalize_days_of_week(["Thu", "Sun", "Bogus"]) == ["Sun", "Thu"]
+    assert normalize_days_of_week(None, include_friday=True) == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
+    assert normalize_days_of_week(None, include_friday=False) == ["Sun", "Mon", "Tue", "Wed", "Thu"]
+
+    # Collect 10 Tuesdays and Thursdays (skipping holidays) — must ONLY return Tue/Thu
+    dates, _ = build_date_list(
+        end_date=dt.date(2026, 11, 30),
+        num_days=10,
+        exclude_holidays=True,
+        days_of_week=["Tue", "Thu"],
+    )
+    assert len(dates) == 10
+    assert all(PY_TO_DOW[d.weekday()] in ("Tue", "Thu") for d in dates)
+
+    # Single day of week with deep lookback (15 Thursdays > 120 calendar days) must still collect all 15
+    thursdays, _ = build_date_list(
+        end_date=dt.date(2026, 11, 30),
+        num_days=15,
+        exclude_holidays=True,
+        days_of_week=["Thu"],
+    )
+    assert len(thursdays) == 15
+    assert all(PY_TO_DOW[d.weekday()] == "Thu" for d in thursdays)
+
+
+def test_ghost_bus_stats_emits_per_day_records():
+    import sqlite3
+
+    from kav_emet.analytics import compute_ghost_bus_stats
+    from kav_emet.config import IL_TZ
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(
+        """
+        CREATE TABLE rides_execution (
+            line_ref INTEGER, operator_ref INTEGER, date TEXT, dow TEXT,
+            gtfs_ride_id INTEGER, planned_start_ts REAL, actual_start_ts REAL
+        );
+        """
+    )
+    # 2026-11-22 = Sun, 2026-11-23 = Mon
+    t_sun = dt.datetime(2026, 11, 22, 8, 0, tzinfo=IL_TZ).timestamp()
+    t_mon = dt.datetime(2026, 11, 23, 8, 0, tzinfo=IL_TZ).timestamp()
+    conn.executemany(
+        "INSERT INTO rides_execution VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            (100, 3, "2026-11-22", "Sun", 1, t_sun, t_sun + 120),        # executed, +2.0m
+            (100, 3, "2026-11-22", "Sun", 2, t_sun + 600, None),         # ghost on Sun
+            (100, 3, "2026-11-23", "Mon", 3, t_mon, t_mon + 60),         # executed, +1.0m
+            (100, 3, "2026-11-23", "Mon", 4, t_mon + 600, t_mon + 660),  # executed, +1.0m
+        ],
+    )
+    res = compute_ghost_bus_stats(conn, 100, 3, ["2026-11-22", "2026-11-23"], 0, 7 * 60 + 30, 8 * 60 + 45)
+    assert res["overall"]["planned"] == 4
+    assert res["overall"]["ghost_count"] == 1
+    assert len(res["records"]) == 4
+    sun_recs = [r for r in res["records"] if r[0] == "Sun"]
+    mon_recs = [r for r in res["records"] if r[0] == "Mon"]
+    assert len(sun_recs) == 2 and sum(r[2] for r in sun_recs) == 1
+    assert len(mon_recs) == 2 and sum(r[2] for r in mon_recs) == 2
+    assert sun_recs[0][3] == 2.0
+
+
+def test_car_representative_weekday_per_dow_and_api_validation():
+    from kav_emet.api import create_app
+    from kav_emet.calendar_il import DOW_TO_PY, VALID_DOWS
+    from kav_emet.car import _next_representative_weekday
+
+    for d in VALID_DOWS:
+        rep = _next_representative_weekday(d)
+        assert rep.weekday() == DOW_TO_PY[d]
+
+    client = TestClient(create_app())
+    # Invalid days_of_week rejected cleanly
+    bad = client.post(
+        "/api/analyze",
+        json={
+            "origin_stop_code": 25609,
+            "dest_stop_code": 27065,
+            "days_of_week": ["NotADay"],
+        },
+    )
+    assert bad.status_code == 400
+
+    # Invalid day_type on /api/car/profile rejected cleanly
+    bad_car = client.get(
+        "/api/car/profile",
+        params={"olat": 32.0753, "olon": 34.7751, "dlat": 32.1133, "dlon": 34.8044, "day_type": "Sat"},
+    )
+    assert bad_car.status_code == 422
+
+    # Commute bookmark persists preferred_days cleanly
+    save = client.post(
+        "/api/commutes",
+        json={
+            "name": "Tue Thu Low-Traffic Commute",
+            "mode": "stop",
+            "origin_stop_code": 25609,
+            "dest_stop_code": 27065,
+            "radius_m": 0,
+            "preferred_start": "07:30",
+            "preferred_end": "08:45",
+            "preferred_days": "Thu,Tue",
+        },
+    )
+    assert save.status_code == 200
+    cid = save.json()["id"]
+    try:
+        listed = client.get("/api/commutes").json()
+        saved_item = next(c for c in listed if c["id"] == cid)
+        assert saved_item["preferred_days"] == "Tue,Thu"
+    finally:
+        client.delete(f"/api/commutes/{cid}")
+
+
+def test_export_view_defaults_to_bundle_days_of_week():
+    from kav_emet.export_html import normalize_view
+
+    bundle = {"start_min": 450, "end_min": 525, "days_of_week": ["Tue", "Thu"]}
+    assert normalize_view(bundle, None)["dows"] == ["Tue", "Thu"]
+    assert normalize_view(bundle, {"dows": "Thu"})["dows"] == ["Thu"]

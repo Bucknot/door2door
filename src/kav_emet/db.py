@@ -154,6 +154,7 @@ CREATE TABLE IF NOT EXISTS saved_commutes (
     radius_m INTEGER NOT NULL DEFAULT 0,
     preferred_start TEXT NOT NULL DEFAULT '07:30',
     preferred_end TEXT NOT NULL DEFAULT '08:45',
+    preferred_days TEXT,
     created_at TEXT NOT NULL
 );
 
@@ -242,6 +243,10 @@ def init_db(db_path: Path | None = None) -> None:
                 ALTER TABLE saved_commutes_v2 RENAME TO saved_commutes;
                 """
             )
+        # Lightweight migration: add preferred_days to existing saved_commutes tables
+        sc_cols = {r["name"] for r in conn.execute("PRAGMA table_info(saved_commutes)").fetchall()}
+        if sc_cols and "preferred_days" not in sc_cols:
+            conn.execute("ALTER TABLE saved_commutes ADD COLUMN preferred_days TEXT")
         # Lightweight migration: add pessimistic_min to existing car_route_cache tables
         car_cols = {r["name"] for r in conn.execute("PRAGMA table_info(car_route_cache)").fetchall()}
         if car_cols and "pessimistic_min" not in car_cols:

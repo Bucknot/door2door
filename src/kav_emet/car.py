@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 
+from kav_emet.calendar_il import DOW_TO_PY, VALID_DOWS
 from kav_emet.config import (
     GOOGLE_ROUTES_API_KEY,
     GOOGLE_ROUTES_DAILY_CAP,
@@ -31,12 +32,18 @@ GOOGLE_SAMPLE_HOURS = [6, 8, 10, 12, 14, 16, 18, 20]
 
 def _next_representative_weekday(day_type: str = "weekday") -> dt.date:
     """
-    Return the next upcoming representative weekday (Monday) or Friday in Israel time.
+    Return the next upcoming representative day in Israel time.
+    Accepts 'weekday' (Monday), 'friday' (Friday), or specific DOW ('Sun'..'Fri').
     Future timestamps make Google Routes & TomTom use their historical traffic profiles
     for that day-of-week & hour without one-off live incident noise.
     """
     today = dt.datetime.now(IL_TZ).date()
-    target_wd = 4 if day_type == "friday" else 0  # 0=Monday (typical Israeli workday), 4=Friday
+    if day_type in DOW_TO_PY:
+        target_wd = DOW_TO_PY[day_type]
+    elif day_type == "friday":
+        target_wd = 4
+    else:
+        target_wd = 0  # 0=Monday (typical Israeli workday)
     days_ahead = (target_wd - today.weekday()) % 7
     if days_ahead <= 1:
         days_ahead += 7
@@ -610,6 +617,184 @@ def _fetch_tomtom_car_profile(
 # ---------------------------------------------------------------------------
 # Unified Entrypoint: Google Routes Primary -> TomTom Fallback
 # ---------------------------------------------------------------------------
+
+def _load_cached_car_profile_only(
+    origin_lat: float,
+    origin_lon: float,
+    dest_lat: float,
+    dest_lon: float,
+    day_type: str,
+) -> dict[str, Any] | None:
+    """Load an already-cached Google or TomTom car profile from SQLite without making network calls."""
+    # Check Google Routes cache first (complete set of sampled hours)
+    g_cached: dict[int, dict[str, Any]] = {}
+    with db_session() as conn:
+        g_keys = [_g_cache_key(origin_lat, origin_lon, dest_lat, dest_lon, day_type, h) for h in GOOGLE_SAMPLE_HOURS]
+        ph = ",".join("?" for _ in g_keys)
+        rows = conn.execute(
+            f"""SELECT cache_key, dist_m, historic_min, no_traffic_min, pessimistic_min
+                FROM car_route_cache WHERE cache_key IN ({ph})""",
+            g_keys,
+        ).fetchall()
+        row_map = {r["cache_key"]: r for r in rows}
+        for h in GOOGLE_SAMPLE_HOURS:
+            r = row_map.get(_g_cache_key(origin_lat, origin_lon, dest_lat, dest_lon, day_type, h))
+            if r and r["pessimistic_min"] is not None:
+                g_cached[h] = {
+                    "hour": h,
+                    "dist_m": float(r["dist_m"]),
+                    "historic_min": float(r["historic_min"]),
+                    "pessimistic_min": float(r["pessimistic_min"]),
+                    "no_traffic_min": float(r["no_traffic_min"]),
+                }
+        if len(g_cached) == len(GOOGLE_SAMPLE_HOURS):
+            hourly_out: dict[str, dict[str, Any]] = {}
+            sampled_sorted = sorted(g_cached.keys())
+            for h in CAR_PROFILE_HOURS:
+                if h in g_cached:
+                    item = g_cached[h]
+                    hist_m, pess_m, free_m = item["historic_min"], item["pessimistic_min"], item["no_traffic_min"]
+                    dist_km = round(item["dist_m"] / 1000.0, 1)
+                else:
+                    lo = max((x for x in sampled_sorted if x < h), default=sampled_sorted[0])
+                    hi = min((x for x in sampled_sorted if x > h), default=sampled_sorted[-1])
+                    if lo == hi:
+                        item = g_cached[lo]
+                        hist_m, pess_m, free_m = item["historic_min"], item["pessimistic_min"], item["no_traffic_min"]
+                        dist_km = round(item["dist_m"] / 1000.0, 1)
+                    else:
+                        frac = (h - lo) / (hi - lo)
+                        a, b = g_cached[lo], g_cached[hi]
+                        hist_m = round(a["historic_min"] + frac * (b["historic_min"] - a["historic_min"]), 1)
+                        pess_m = round(a["pessimistic_min"] + frac * (b["pessimistic_min"] - a["pessimistic_min"]), 1)
+                        free_m = round(a["no_traffic_min"] + frac * (b["no_traffic_min"] - a["no_traffic_min"]), 1)
+                        dist_km = round(((a["dist_m"] + b["dist_m"]) / 2.0) / 1000.0, 1)
+                hourly_out[str(h)] = {
+                    "historic_min": round(hist_m, 1),
+                    "pessimistic_min": round(max(hist_m, pess_m), 1),
+                    "no_traffic_min": round(free_m, 1),
+                    "delay_min": round(max(0.0, hist_m - free_m), 1),
+                    "dist_km": dist_km,
+                }
+            return {
+                "provider": "google_routes",
+                "has_range": True,
+                "day_type": day_type,
+                "distance_km": round(statistics.median(c["dist_m"] for c in g_cached.values()) / 1000.0, 1),
+                "no_traffic_min": round(min(c["no_traffic_min"] for c in g_cached.values()), 1),
+                "peak_min": round(max(c["pessimistic_min"] for c in g_cached.values()), 1),
+                "hourly": hourly_out,
+            }
+
+        # Fallback: check TomTom cache
+        tt_keys = [_tt_cache_key(origin_lat, origin_lon, dest_lat, dest_lon, day_type, h) for h in CAR_PROFILE_HOURS]
+        ph_tt = ",".join("?" for _ in tt_keys)
+        tt_rows = conn.execute(
+            f"""SELECT cache_key, dist_m, historic_min, no_traffic_min
+                FROM car_route_cache WHERE cache_key IN ({ph_tt})""",
+            tt_keys,
+        ).fetchall()
+        if not tt_rows:
+            return None
+        tt_map = {r["cache_key"]: r for r in tt_rows}
+        hourly_tt: dict[str, dict[str, Any]] = {}
+        dists, frees, hists = [], [], []
+        for h in CAR_PROFILE_HOURS:
+            r = tt_map.get(_tt_cache_key(origin_lat, origin_lon, dest_lat, dest_lon, day_type, h))
+            if not r:
+                continue
+            hm, fm, dm = float(r["historic_min"]), float(r["no_traffic_min"]), float(r["dist_m"])
+            dists.append(dm)
+            frees.append(fm)
+            hists.append(hm)
+            hourly_tt[str(h)] = {
+                "historic_min": round(hm, 1),
+                "pessimistic_min": None,
+                "no_traffic_min": round(fm, 1),
+                "delay_min": round(max(0.0, hm - fm), 1),
+                "dist_km": round(dm / 1000.0, 1),
+            }
+        if not hourly_tt:
+            return None
+        return {
+            "provider": "tomtom",
+            "has_range": False,
+            "day_type": day_type,
+            "distance_km": round(statistics.median(dists) / 1000.0, 1),
+            "no_traffic_min": round(min(frees), 1),
+            "peak_min": round(max(hists), 1),
+            "hourly": hourly_tt,
+        }
+
+
+def fetch_car_comparison_for_dows(
+    origin_lat: float,
+    origin_lon: float,
+    dest_lat: float,
+    dest_lon: float,
+    days_of_week: list[str] | None = None,
+    google_api_key: str | None = None,
+    tomtom_api_key: str | None = None,
+) -> dict[str, Any] | None:
+    """
+    Fetch the car profile tailored to `days_of_week` while respecting API quota:
+    - If a single day is selected (e.g. ['Thu'] or ['Sun'] or ['Fri']), fetch that exact day.
+    - Otherwise fetch the representative 'weekday' baseline (Monday), and attach any already-cached
+      per-day profiles in `by_dow` (zero extra API calls) so switching days uses exact cached profiles.
+    """
+    clean_dows = [d for d in VALID_DOWS if d in (days_of_week or [])]
+    primary_day_type = clean_dows[0] if len(clean_dows) == 1 else "weekday"
+
+    prof = fetch_car_profile(
+        origin_lat,
+        origin_lon,
+        dest_lat,
+        dest_lon,
+        day_type=primary_day_type,
+        google_api_key=google_api_key,
+        tomtom_api_key=tomtom_api_key,
+    )
+    if prof is None:
+        return None
+
+    by_dow: dict[str, dict[str, Any]] = {}
+    if primary_day_type in VALID_DOWS:
+        by_dow[primary_day_type] = {
+            "provider": prof["provider"],
+            "has_range": prof.get("has_range", False),
+            "day_type": primary_day_type,
+            "distance_km": prof["distance_km"],
+            "no_traffic_min": prof["no_traffic_min"],
+            "peak_min": prof["peak_min"],
+            "hourly": prof["hourly"],
+        }
+    elif primary_day_type == "weekday":
+        # 'weekday' queries Monday in Google/TomTom, so Mon is directly represented!
+        by_dow["Mon"] = {
+            "provider": prof["provider"],
+            "has_range": prof.get("has_range", False),
+            "day_type": "Mon",
+            "distance_km": prof["distance_km"],
+            "no_traffic_min": prof["no_traffic_min"],
+            "peak_min": prof["peak_min"],
+            "hourly": prof["hourly"],
+        }
+
+    # Load any other already-cached per-day profiles (0 API calls)
+    for d in VALID_DOWS:
+        if d in by_dow:
+            continue
+        cached_d = _load_cached_car_profile_only(origin_lat, origin_lon, dest_lat, dest_lon, d)
+        if cached_d is not None:
+            by_dow[d] = cached_d
+
+    prof["by_dow"] = by_dow
+    prof["origin_lat"] = round(origin_lat, 6)
+    prof["origin_lon"] = round(origin_lon, 6)
+    prof["dest_lat"] = round(dest_lat, 6)
+    prof["dest_lon"] = round(dest_lon, 6)
+    return prof
+
 
 def fetch_car_profile(
     origin_lat: float,

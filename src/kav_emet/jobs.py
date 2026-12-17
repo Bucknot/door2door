@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from kav_emet.analytics import analyze_line_segment
-from kav_emet.calendar_il import build_date_list
-from kav_emet.car import fetch_car_profile
+from kav_emet.calendar_il import build_date_list, normalize_days_of_week
+from kav_emet.car import fetch_car_comparison_for_dows
 from kav_emet.config import IL_TZ
 from kav_emet.db import db_session
 from kav_emet.gtfs import download_gtfs_zip, find_direct_lines, index_gtfs_zip
@@ -125,7 +125,10 @@ class JobManager:
         start_min: int = 7 * 60 + 30,
         end_min: int = 8 * 60 + 45,
         end_date_iso: str | None = None,
+        days_of_week: list[str] | None = None,
     ) -> JobState:
+        norm_dows = normalize_days_of_week(days_of_week, include_friday=include_friday)
+        eff_include_friday = "Fri" in norm_dows
         params: dict[str, Any] = {
             "mode": "stop",
             "origin_stop_code": origin_stop_code,
@@ -133,7 +136,8 @@ class JobManager:
             "radius_m": radius_m,
             "route_ids": list(route_ids) if route_ids else None,
             "num_days": num_days,
-            "include_friday": include_friday,
+            "include_friday": eff_include_friday,
+            "days_of_week": norm_dows,
             "exclude_holidays": exclude_holidays,
             "start_min": start_min,
             "end_min": end_min,
@@ -161,22 +165,24 @@ class JobManager:
                 dates, skipped_holidays = build_date_list(
                     end_date=end_d,
                     num_days=max(3, min(40, num_days)),
-                    include_friday=include_friday,
+                    include_friday=eff_include_friday,
                     exclude_holidays=exclude_holidays,
+                    days_of_week=norm_dows,
                 )
 
                 with db_session() as conn:
                     discovery = find_direct_lines(conn, origin_stop_code, dest_stop_code, radius_m=radius_m)
 
-                # Fetch TomTom historical car benchmark concurrently while transit data loads
+                # Fetch historical car benchmark concurrently while transit data loads
                 car_holder: dict[str, Any] = {"data": None}
                 car_thread: threading.Thread | None = None
                 if discovery.get("origin") and discovery.get("dest"):
                     orig_s, dest_s = discovery["origin"], discovery["dest"]
                     def _run_car_stop() -> None:
-                        car_holder["data"] = fetch_car_profile(
+                        car_holder["data"] = fetch_car_comparison_for_dows(
                             float(orig_s["lat"]), float(orig_s["lon"]),
                             float(dest_s["lat"]), float(dest_s["lon"]),
+                            days_of_week=norm_dows,
                         )
                     car_thread = threading.Thread(target=_run_car_stop, daemon=True)
                     car_thread.start()
@@ -194,6 +200,7 @@ class JobManager:
                         "dest": discovery["dest"],
                         "radius_m": radius_m,
                         "dates": [d.isoformat() for d in dates],
+                        "days_of_week": norm_dows,
                         "skipped_holidays": skipped_holidays,
                         "analyses": [],
                         "car_comparison": car_holder["data"],
@@ -290,6 +297,7 @@ class JobManager:
                     "start_min": start_min,
                     "end_min": end_min,
                     "dates": [d.isoformat() for d in dates],
+                    "days_of_week": norm_dows,
                     "skipped_holidays": skipped_holidays,
                     "available_lines_count": len(all_lines),
                     "analyses": analyses,
@@ -325,13 +333,17 @@ class JobManager:
         end_min: int = 8 * 60 + 45,
         end_date_iso: str | None = None,
         max_itineraries: int = 6,
+        days_of_week: list[str] | None = None,
     ) -> JobState:
+        norm_dows = normalize_days_of_week(days_of_week, include_friday=include_friday)
+        eff_include_friday = "Fri" in norm_dows
         params: dict[str, Any] = {
             "mode": "address",
             "max_walk_m": max_walk_m,
             "allow_transfers": allow_transfers,
             "num_days": num_days,
-            "include_friday": include_friday,
+            "include_friday": eff_include_friday,
+            "days_of_week": norm_dows,
             "exclude_holidays": exclude_holidays,
             "start_min": start_min,
             "end_min": end_min,
@@ -359,15 +371,17 @@ class JobManager:
                 dates, skipped_holidays = build_date_list(
                     end_date=end_d,
                     num_days=max(3, min(40, num_days)),
-                    include_friday=include_friday,
+                    include_friday=eff_include_friday,
                     exclude_holidays=exclude_holidays,
+                    days_of_week=norm_dows,
                 )
 
-                # Fetch TomTom historical car benchmark concurrently with route discovery & Stride GPS
+                # Fetch historical car benchmark concurrently with route discovery & Stride GPS
                 car_holder: dict[str, Any] = {"data": None}
                 def _run_car_addr() -> None:
-                    car_holder["data"] = fetch_car_profile(
-                        origin_lat, origin_lon, dest_lat, dest_lon
+                    car_holder["data"] = fetch_car_comparison_for_dows(
+                        origin_lat, origin_lon, dest_lat, dest_lon,
+                        days_of_week=norm_dows,
                     )
                 car_thread = threading.Thread(target=_run_car_addr, daemon=True)
                 car_thread.start()
@@ -399,6 +413,7 @@ class JobManager:
                         "dest": {"label": dest_label, "lat": dest_lat, "lon": dest_lon},
                         "straight_km": disc["straight_km"],
                         "dates": [d.isoformat() for d in dates],
+                        "days_of_week": norm_dows,
                         "skipped_holidays": skipped_holidays,
                         "itineraries": [],
                         "car_comparison": car_holder["data"],
@@ -459,13 +474,14 @@ class JobManager:
                         if ev["overall_d2d"] is not None:
                             evaluated.append(ev)
 
-                # Rank by real empirical Door-to-Door Mean in target window (fallback overall)
-                def _d2d_rank(ev: dict[str, Any]) -> tuple[int, float]:
+                # Rank by real empirical Door-to-Door Mean in target window (prefer measured GPS/Rail over gtfs_fallback)
+                def _d2d_rank(ev: dict[str, Any]) -> tuple[int, int, float]:
+                    is_fallback = 1 if ev.get("data_source") == "gtfs_fallback" else 0
                     if ev["window_d2d"] is not None:
-                        return (0, float(ev["window_d2d"]["mean"]))
+                        return (is_fallback, 0, float(ev["window_d2d"]["mean"]))
                     if ev["overall_d2d"] is not None:
-                        return (1, float(ev["overall_d2d"]["mean"]))
-                    return (2, 9999.0)
+                        return (is_fallback, 1, float(ev["overall_d2d"]["mean"]))
+                    return (is_fallback, 2, 9999.0)
 
                 evaluated.sort(key=_d2d_rank)
                 car_thread.join(timeout=12.0)
@@ -483,6 +499,7 @@ class JobManager:
                     "start_min": start_min,
                     "end_min": end_min,
                     "dates": [d.isoformat() for d in dates],
+                    "days_of_week": norm_dows,
                     "skipped_holidays": skipped_holidays,
                     "itineraries": evaluated,
                     "car_comparison": car_holder["data"],

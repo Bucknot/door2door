@@ -88,7 +88,24 @@ ISRAELI_HOLIDAYS: dict[str, tuple[str, str]] = {
 
 # Python weekday(): Mon=0, Tue=1, Wed=2, Thu=3, Fri=4, Sat=5, Sun=6
 WEEKDAY_DOWS = ("Sun", "Mon", "Tue", "Wed", "Thu")
+VALID_DOWS = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri")
 PY_TO_DOW = {6: "Sun", 0: "Mon", 1: "Tue", 2: "Wed", 3: "Thu", 4: "Fri", 5: "Sat"}
+DOW_TO_PY = {v: k for k, v in PY_TO_DOW.items()}
+
+
+def normalize_days_of_week(
+    days_of_week: list[str] | tuple[str, ...] | None = None,
+    include_friday: bool = False,
+) -> list[str]:
+    """Return canonical ordered list of selected Israeli commute days ('Sun'..'Fri')."""
+    if days_of_week is not None:
+        cleaned = [d for d in VALID_DOWS if d in days_of_week]
+        if cleaned:
+            return cleaned
+    base = list(WEEKDAY_DOWS)
+    if include_friday:
+        base.append("Fri")
+    return base
 
 
 def is_israeli_workday(d: dt.date) -> bool:
@@ -105,16 +122,17 @@ def build_date_list(
     include_friday: bool = False,
     exclude_holidays: bool = True,
     start_date: dt.date | None = None,
+    days_of_week: list[str] | tuple[str, ...] | None = None,
 ) -> tuple[list[dt.date], list[dict[str, str]]]:
     """
     Build a list of historical dates to analyze.
     If start_date is given, scans [start_date .. end_date].
     Otherwise walks backwards from end_date until num_days qualifying days are collected.
+    If days_of_week is provided (e.g. ['Sun', 'Tue', 'Thu']), only those days of the week are collected.
     Returns (selected_dates_sorted_asc, skipped_holidays).
     """
-    allowed_weekdays = {6, 0, 1, 2, 3}
-    if include_friday:
-        allowed_weekdays.add(4)
+    selected_dows = normalize_days_of_week(days_of_week, include_friday=include_friday)
+    allowed_weekdays = {DOW_TO_PY[d] for d in selected_dows}
 
     selected: list[dt.date] = []
     skipped_holidays: list[dict[str, str]] = []
@@ -133,7 +151,9 @@ def build_date_list(
 
     cur = end_date
     guard = 0
-    while len(selected) < num_days and guard < 120:
+    # When filtering to 1-2 specific days of the week, we need to scan further back to collect num_days
+    max_guard = max(120, num_days * (7 // max(1, len(allowed_weekdays)) + 3) + 35)
+    while len(selected) < num_days and guard < max_guard:
         guard += 1
         if cur.weekday() in allowed_weekdays:
             hol = holiday_info(cur)
